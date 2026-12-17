@@ -482,7 +482,7 @@
 
     (let scene
       (doc "Book scene (kind 6 is the book's own vermilion ink cursor): two-sided paper with UV-locked front/back textures, leather, page edges, no desk: a premultiplied shadow cast onto the desktop behind, offset and blurred so the book reads as lifted off it.")
-      "struct U { r0: vec4<f32>, r1: vec4<f32>, r2: vec4<f32>, r3: vec4<f32>, light: vec4<f32>, leather: vec4<f32>, paper: vec4<f32>, desk: vec4<f32>, edge: vec4<f32>, book: vec4<f32> };\n@group(0) @binding(0) var<uniform> u: U;\n@group(0) @binding(1) var tfront: texture_2d<f32>;\n@group(0) @binding(2) var tback: texture_2d<f32>;\n@group(0) @binding(3) var samp: sampler;\nstruct VIn { @location(0) p: vec3<f32>, @location(1) n: vec3<f32>, @location(2) uv: vec2<f32>, @location(3) k: f32 };\nstruct VOut { @builtin(position) pos: vec4<f32>, @location(0) wp: vec3<f32>, @location(1) n: vec3<f32>, @location(2) uv: vec2<f32>, @location(3) k: f32 };\nstruct FIn { @builtin(position) pos: vec4<f32>, @builtin(front_facing) ff: bool, @location(0) wp: vec3<f32>, @location(1) n: vec3<f32>, @location(2) uv: vec2<f32>, @location(3) k: f32 };\nfn hash2(p: vec2<f32>) -> f32 { return fract(sin(dot(p, vec2<f32>(127.1, 311.7))) * 43758.5453); }\nfn vnoise(p: vec2<f32>) -> f32 {\n  let i = floor(p); let f = fract(p); let w = f * f * (vec2<f32>(3.0, 3.0) - 2.0 * f);\n  return mix(mix(hash2(i), hash2(i + vec2<f32>(1.0, 0.0)), w.x), mix(hash2(i + vec2<f32>(0.0, 1.0)), hash2(i + vec2<f32>(1.0, 1.0)), w.x), w.y);\n}\nfn sd_tri(p: vec2<f32>, p0: vec2<f32>, p1: vec2<f32>, p2: vec2<f32>) -> f32 {\n  let e0 = p1 - p0; let e1 = p2 - p1; let e2 = p0 - p2;\n  let v0 = p - p0; let v1 = p - p1; let v2 = p - p2;\n  let pq0 = v0 - e0 * clamp(dot(v0, e0) / dot(e0, e0), 0.0, 1.0);\n  let pq1 = v1 - e1 * clamp(dot(v1, e1) / dot(e1, e1), 0.0, 1.0);\n  let pq2 = v2 - e2 * clamp(dot(v2, e2) / dot(e2, e2), 0.0, 1.0);\n  let s = sign(e0.x * e2.y - e0.y * e2.x);\n  let d = min(min(vec2<f32>(dot(pq0, pq0), s * (v0.x * e0.y - v0.y * e0.x)), vec2<f32>(dot(pq1, pq1), s * (v1.x * e1.y - v1.y * e1.x))), vec2<f32>(dot(pq2, pq2), s * (v2.x * e2.y - v2.y * e2.x)));\n  return -sqrt(d.x) * sign(d.y);\n}\nfn tap4(t: texture_2d<f32>, uv: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>) -> vec4<f32> {\n  return 0.25 * (textureSample(t, samp, uv - 0.125 * dx - 0.375 * dy) + textureSample(t, samp, uv + 0.375 * dx - 0.125 * dy) + textureSample(t, samp, uv + 0.125 * dx + 0.375 * dy) + textureSample(t, samp, uv - 0.375 * dx + 0.125 * dy));\n}\n@vertex fn vs_main(v: VIn) -> VOut {\n  var o: VOut;\n  let p = vec4<f32>(v.p, 1.0);\n  o.pos = vec4<f32>(dot(u.r0, p), dot(u.r1, p), dot(u.r2, p), dot(u.r3, p));\n  o.wp = v.p; o.n = v.n; o.uv = v.uv; o.k = v.k;\n  return o;\n}\n@fragment fn fs_main(i: FIn) -> @location(0) vec4<f32> {\n  let dx = dpdx(i.uv); let dy = dpdy(i.uv);\n  let fa = tap4(tfront, i.uv, dx, dy);\n  let fb = tap4(tback, vec2<f32>(1.0 - i.uv.x, i.uv.y), vec2<f32>(-dx.x, dx.y), vec2<f32>(-dy.x, dy.y));\n  let fc = tap4(tback, i.uv, dx, dy);\n  if (i.k > 5.5 && i.k < 6.5) {\n    let q = vec2<f32>(i.uv.x * 0.8, i.uv.y);\n    let d = sd_tri(q, vec2<f32>(0.04, 0.04), vec2<f32>(0.04, 0.9), vec2<f32>(0.64, 0.64));\n    if (d > 0.06) { discard; }\n    var col = vec3<f32>(0.62, 0.05, 0.02);\n    if (d > -0.02) { col = u.paper.rgb; }\n    if (d > 0.035) { col = vec3<f32>(0.04, 0.03, 0.03); }\n    return vec4<f32>(col, 1.0);\n  }\n  var n = normalize(i.n);\n  let up_side = !i.ff;\n  if (!up_side) { n = -n; }\n  let l = normalize(u.light.xyz);\n  let dif = max(dot(n, l), 0.0);\n  var base = vec3<f32>(1.0, 0.0, 1.0);\n  var spec = 0.0;\n  var amb = 0.46;\n  var kd = 0.68;\n  if (i.k < 0.5) {\n    if (up_side) { base = fa.rgb; } else { base = fb.rgb; }\n    amb = 0.84; kd = 0.2;\n  } else if (i.k < 1.5) {\n    let q = i.wp.xz * 90.0;\n    base = u.leather.rgb * (0.8 + 0.3 * vnoise(q) + 0.1 * hash2(q));\n    let h = normalize(l + normalize(vec3<f32>(0.0, 3.0, 2.5) - i.wp));\n    spec = pow(max(dot(n, h), 0.0), 24.0) * 0.18;\n  } else if (i.k < 2.5) {\n    let s = fract(i.wp.y * 700.0 + vnoise(i.wp.xz * 40.0) * 0.6);\n    base = u.edge.rgb * (0.86 + 0.14 * smoothstep(0.2, 0.8, s));\n  } else if (i.k < 3.5) {\n    let dx = max(max(u.book.x - i.wp.x, i.wp.x - u.book.y), 0.0);\n    let dz = max(max(u.book.z - i.wp.z, i.wp.z - u.book.w), 0.0);\n    let contact = 0.30 * exp(-sqrt(dx * dx + dz * dz) * 30.0);\n    let q = i.wp.xz - vec2<f32>(0.05, 0.11);\n    let ex = max(max(u.book.x + 0.03 - q.x, q.x - u.book.y + 0.03), 0.0);\n    let ez = max(max(u.book.z + 0.03 - q.y, q.y - u.book.w + 0.03), 0.0);\n    let e = sqrt(ex * ex + ez * ez);\n    let lifted = 0.55 * exp(-e * 7.5);\n    let sh = 1.0 - (1.0 - contact) * (1.0 - lifted) + (hash2(i.pos.xy) - 0.5) / 255.0;\n    if (sh < 0.006) { discard; }\n    return vec4<f32>(0.0, 0.0, 0.0, sh);\n  } else if (i.k > 6.5) {\n    base = vec3<f32>(0.6, 0.07, 0.04) * (0.86 + 0.14 * sin(i.uv.x * 60.0 + i.wp.z * 30.0));\n    let hs = normalize(l + normalize(vec3<f32>(0.0, 3.0, 2.5) - i.wp));\n    spec = pow(max(dot(n, hs), 0.0), 18.0) * 0.3;\n    amb = 0.55;\n  } else if (i.k < 4.5) {\n    base = fa.rgb; amb = 0.84; kd = 0.2;\n  } else {\n    base = fc.rgb; amb = 0.84; kd = 0.2;\n  }\n  var gutter = 1.0;\n  if (i.k < 0.5 || (i.k > 1.5 && i.k < 2.5) || (i.k > 3.5 && i.k < 5.5)) { let gx = abs(i.wp.x); gutter = 1.0 - 0.42 * exp(-gx * 15.0) - 0.18 * exp(-gx * 60.0) + 0.035 * exp(-pow((gx - 0.11) / 0.05, 2.0)); }\n  let lit = base * (amb + kd * dif) * gutter + vec3<f32>(spec, spec, spec);\n  return vec4<f32>(lit, 1.0);\n}"))
+      "struct U { r0: vec4<f32>, r1: vec4<f32>, r2: vec4<f32>, r3: vec4<f32>, light: vec4<f32>, leather: vec4<f32>, paper: vec4<f32>, desk: vec4<f32>, edge: vec4<f32>, book: vec4<f32> };\n@group(0) @binding(0) var<uniform> u: U;\n@group(0) @binding(1) var tfront: texture_2d<f32>;\n@group(0) @binding(2) var tback: texture_2d<f32>;\n@group(0) @binding(3) var samp: sampler;\nstruct VIn { @location(0) p: vec3<f32>, @location(1) n: vec3<f32>, @location(2) uv: vec2<f32>, @location(3) k: f32 };\nstruct VOut { @builtin(position) pos: vec4<f32>, @location(0) wp: vec3<f32>, @location(1) n: vec3<f32>, @location(2) uv: vec2<f32>, @location(3) k: f32 };\nstruct FIn { @builtin(position) pos: vec4<f32>, @builtin(front_facing) ff: bool, @location(0) wp: vec3<f32>, @location(1) n: vec3<f32>, @location(2) uv: vec2<f32>, @location(3) k: f32 };\nfn hash2(p: vec2<f32>) -> f32 { return fract(sin(dot(p, vec2<f32>(127.1, 311.7))) * 43758.5453); }\nfn vnoise(p: vec2<f32>) -> f32 {\n  let i = floor(p); let f = fract(p); let w = f * f * (vec2<f32>(3.0, 3.0) - 2.0 * f);\n  return mix(mix(hash2(i), hash2(i + vec2<f32>(1.0, 0.0)), w.x), mix(hash2(i + vec2<f32>(0.0, 1.0)), hash2(i + vec2<f32>(1.0, 1.0)), w.x), w.y);\n}\nfn sd_tri(p: vec2<f32>, p0: vec2<f32>, p1: vec2<f32>, p2: vec2<f32>) -> f32 {\n  let e0 = p1 - p0; let e1 = p2 - p1; let e2 = p0 - p2;\n  let v0 = p - p0; let v1 = p - p1; let v2 = p - p2;\n  let pq0 = v0 - e0 * clamp(dot(v0, e0) / dot(e0, e0), 0.0, 1.0);\n  let pq1 = v1 - e1 * clamp(dot(v1, e1) / dot(e1, e1), 0.0, 1.0);\n  let pq2 = v2 - e2 * clamp(dot(v2, e2) / dot(e2, e2), 0.0, 1.0);\n  let s = sign(e0.x * e2.y - e0.y * e2.x);\n  let d = min(min(vec2<f32>(dot(pq0, pq0), s * (v0.x * e0.y - v0.y * e0.x)), vec2<f32>(dot(pq1, pq1), s * (v1.x * e1.y - v1.y * e1.x))), vec2<f32>(dot(pq2, pq2), s * (v2.x * e2.y - v2.y * e2.x)));\n  return -sqrt(d.x) * sign(d.y);\n}\nfn tap4(t: texture_2d<f32>, uv: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>) -> vec4<f32> {\n  return 0.25 * (textureSample(t, samp, uv - 0.125 * dx - 0.375 * dy) + textureSample(t, samp, uv + 0.375 * dx - 0.125 * dy) + textureSample(t, samp, uv + 0.125 * dx + 0.375 * dy) + textureSample(t, samp, uv - 0.375 * dx + 0.125 * dy));\n}\n@vertex fn vs_main(v: VIn) -> VOut {\n  var o: VOut;\n  let p = vec4<f32>(v.p, 1.0);\n  o.pos = vec4<f32>(dot(u.r0, p), dot(u.r1, p), dot(u.r2, p), dot(u.r3, p));\n  o.wp = v.p; o.n = v.n; o.uv = v.uv; o.k = v.k;\n  return o;\n}\n@fragment fn fs_main(i: FIn) -> @location(0) vec4<f32> {\n  let dx = dpdx(i.uv); let dy = dpdy(i.uv);\n  let fa = tap4(tfront, i.uv, dx, dy);\n  let fb = tap4(tback, vec2<f32>(1.0 - i.uv.x, i.uv.y), vec2<f32>(-dx.x, dx.y), vec2<f32>(-dy.x, dy.y));\n  let fc = tap4(tback, i.uv, dx, dy);\n  if (i.k > 5.5 && i.k < 6.5) {\n    let q = vec2<f32>(i.uv.x * 0.8, i.uv.y);\n    let d = sd_tri(q, vec2<f32>(0.04, 0.04), vec2<f32>(0.04, 0.9), vec2<f32>(0.64, 0.64));\n    if (d > 0.06) { discard; }\n    var col = vec3<f32>(0.62, 0.05, 0.02);\n    if (d > -0.02) { col = u.paper.rgb; }\n    if (d > 0.035) { col = vec3<f32>(0.04, 0.03, 0.03); }\n    return vec4<f32>(col, 1.0);\n  }\n  var n = normalize(i.n);\n  let up_side = !i.ff;\n  if (!up_side) { n = -n; }\n  let l = normalize(u.light.xyz);\n  let dif = max(dot(n, l), 0.0);\n  var base = vec3<f32>(1.0, 0.0, 1.0);\n  var spec = 0.0;\n  var amb = 0.46;\n  var kd = 0.68;\n  if (i.k < 0.5) {\n    if (up_side) { base = fa.rgb; } else { base = fb.rgb; }\n    amb = 0.84; kd = 0.2;\n  } else if (i.k < 1.5) {\n    let q = i.wp.xz * 90.0;\n    base = u.leather.rgb * (0.8 + 0.3 * vnoise(q) + 0.1 * hash2(q));\n    let h = normalize(l + normalize(vec3<f32>(0.0, 3.0, 2.5) - i.wp));\n    spec = pow(max(dot(n, h), 0.0), 24.0) * 0.18;\n  } else if (i.k < 2.5) {\n    let s = fract(i.wp.y * 700.0 + vnoise(i.wp.xz * 40.0) * 0.6);\n    base = u.edge.rgb * (0.86 + 0.14 * smoothstep(0.2, 0.8, s));\n  } else if (i.k < 3.5) {\n    let dx = max(max(u.book.x - i.wp.x, i.wp.x - u.book.y), 0.0);\n    let dz = max(max(u.book.z - i.wp.z, i.wp.z - u.book.w), 0.0);\n    let contact = 0.30 * exp(-sqrt(dx * dx + dz * dz) * 30.0);\n    let q = i.wp.xz - vec2<f32>(0.05, 0.11);\n    let ex = max(max(u.book.x + 0.03 - q.x, q.x - u.book.y + 0.03), 0.0);\n    let ez = max(max(u.book.z + 0.03 - q.y, q.y - u.book.w + 0.03), 0.0);\n    let e = sqrt(ex * ex + ez * ez);\n    let lifted = 0.55 * exp(-e * 7.5);\n    let sh = 1.0 - (1.0 - contact) * (1.0 - lifted) + (hash2(i.pos.xy) - 0.5) / 255.0;\n    if (sh < 0.006) { discard; }\n    return vec4<f32>(0.0, 0.0, 0.0, sh);\n  } else if (i.k > 7.5) {\n    base = fa.rgb; amb = 0.58; kd = 0.6;\n  } else if (i.k > 6.5) {\n    base = vec3<f32>(0.6, 0.07, 0.04) * (0.86 + 0.14 * sin(i.uv.x * 60.0 + i.wp.z * 30.0));\n    let hs = normalize(l + normalize(vec3<f32>(0.0, 3.0, 2.5) - i.wp));\n    spec = pow(max(dot(n, hs), 0.0), 18.0) * 0.3;\n    amb = 0.55;\n  } else if (i.k < 4.5) {\n    base = fa.rgb; amb = 0.84; kd = 0.2;\n  } else {\n    base = fc.rgb; amb = 0.84; kd = 0.2;\n  }\n  var gutter = 1.0;\n  if (i.k < 0.5 || (i.k > 1.5 && i.k < 2.5) || (i.k > 3.5 && i.k < 5.5)) { let gx = abs(i.wp.x); gutter = 1.0 - 0.42 * exp(-gx * 15.0) - 0.18 * exp(-gx * 60.0) + 0.035 * exp(-pow((gx - 0.11) / 0.05, 2.0)); }\n  let lit = base * (amb + kd * dif) * gutter + vec3<f32>(spec, spec, spec);\n  return vec4<f32>(lit, 1.0);\n}"))
 
   (module Theme
     (doc "The four Origami paper stocks: leather, paper, card, two fountain-pen inks and the sticky-note colours.")
@@ -1299,7 +1299,7 @@
               (_ (p12 c)))))))
 
     (fn cover
-      (doc "The front board of a bound hardcover: a raised spine with gold bands and a spine label, the hinge groove, blind-tooled and gold fillets, a sunken title panel with the foil title, the turning fold emblem, riveted brass corners, and the stock and open controls stamped in foil.")
+      (doc "The cover art of a bound hardcover. Its left 90 px are the spine (gold bands and a spine label), which the 3D spine wears. The front board shows the rest: the hinge groove, blind-tooled and gold fillets, a sunken title panel with the foil title, the turning fold emblem, riveted brass corners, and the stock and open controls stamped in foil.")
       ((c Ui.Ctx)) (returns Unit) (effects) (errors)
       (do
         (let p (.pal c))
@@ -2517,7 +2517,7 @@
       ((eye V3) (target V3) (fov Std.Float) (aspect Std.Float)) (returns Cam) (effects) (errors)
       (do
         (let f (norm (sub target eye)))
-        (let r (norm (cross f (v 0.0 1.0 0.0))))
+        (let r (norm (cross f (v 0.0 0.0 -1.0))))
         (let u (cross r f))
         (let tn (/ (Std.Float.sin (* 0.5 fov)) (Std.Float.cos (* 0.5 fov))))
         (let sy (/ 1.0 tn))
@@ -2820,17 +2820,18 @@
         (let hl (* (Std.Float.from_int (.left lay)) lt))
         (if (> (.right lay) 0) (ribbon base (+ bt hr) hr z0 z1) ())
         ()
-        (spine
-          base
-          (/ (.cover_a lay) pi)
-          (+ (+ bt (if (> hr hl) hr hl)) (* bt (- 1.0 (/ (.cover_a lay) pi))))
-          bz0
-          bz1)
+        ()
         (let right (Std.Bytes.Buf.new))
         (if (> (.right lay) 0) (page_block right 1.0 bt (+ bt hr) z0 z1 0.006 1.0) ())
         (let left (Std.Bytes.Buf.new))
         (if (> (.left lay) 0) (page_block left -1.0 bt (+ bt hl) z0 z1 0.0 0.994) ())
         (let cover (Std.Bytes.Buf.new))
+        (spine
+          cover
+          (/ (.cover_a lay) pi)
+          (+ (+ bt (if (> hr hl) hr hl)) (* bt (- 1.0 (/ (.cover_a lay) pi))))
+          bz0
+          bz1)
         (let a (.cover_a lay))
         (let ya (+ bt (* 0.5 htot)))
         (let d (* 0.5 htot))
@@ -2843,7 +2844,7 @@
           (Geo.rot bw (+ d bt) bz1 a ya)
           (Geo.rot 0.0 (+ d bt) bz1 a ya)
           up
-          0.0
+          spine_art
           0.0
           1.0
           1.0
@@ -3118,7 +3119,7 @@
             2.0))))
 
     (fn spine
-      (doc "The rounded leather spine on the binding edge (kind 1). It bulges out fully when the book is shut and flattens away as the cover opens, so it never pokes through the gutter of an open book.")
+      (doc "The rounded leather spine on the binding edge. Its round (kind 8) wears the spine strip of the cover art, bands and label; its ends are plain leather (kind 1). It bulges out fully when the book is shut and flattens away as the cover opens, so it never pokes through the gutter of an open book.")
       ((bf Std.Bytes.Buf) (open Std.Float) (thick Std.Float) (z0 Std.Float) (z1 Std.Float))
       (returns Unit) (effects) (errors)
       (do
@@ -3146,11 +3147,11 @@
                   (Geo.v (.x pb) (.y pb) z0)
                   (Geo.v (.x pa) (.y pa) z0)
                   nm
-                  0.0
-                  0.0
+                  (* spine_art (- 1.0 (/ (Std.Float.from_int i) (Std.Float.from_int n))))
                   1.0
-                  1.0
-                  1.0)
+                  (* spine_art (- 1.0 (/ (Std.Float.from_int (+ i 1)) (Std.Float.from_int n))))
+                  0.0
+                  8.0)
                 (Geo.quad
                   bf
                   (Geo.v 0.0 r z1)
@@ -3209,7 +3210,11 @@
           0.0
           1.0
           1.0
-          7.0))))
+          7.0)))
+
+    (let spine_art
+      (doc "Width of the spine strip at the left of the cover art, as a fraction of the cover texture (90 of 768 px). The 3D spine wears this strip; the front board shows the rest.")
+      0.1171875))
 
   (module Sys
     (doc "Host reads that never fail the book: environment, files, plugin discovery, live RSS.")
@@ -3696,7 +3701,11 @@
                   (let code
                     (find_hit
                       (Std.Array.at (.hits a) 0)
-                      (* tw (/ (.x p) BinderHinge3D.bw))
+                      (*
+                        tw
+                        (+
+                          BinderHinge3D.spine_art
+                          (* (- 1.0 BinderHinge3D.spine_art) (/ (.x p) BinderHinge3D.bw))))
                       (* th (/ (+ (.z p) bz) BinderHinge3D.bh))))
                   (if (>= code 0) (press a 0 0 code x y) (go a 1)))
                 a))
@@ -3819,7 +3828,7 @@
         (let fit (* (if (< aspect 1.55) (/ 1.55 aspect) 1.0) (if (> w 1700) 0.88 1.0)))
         (let tx (* 0.52 (- 1.0 open)))
         (let target (Geo.v tx 0.0 0.1))
-        (let eye (Geo.v tx (* 3.3 fit) (+ 0.1 (* 0.55 fit))))
+        (let eye (Geo.v (- tx (* 0.85 (- 1.0 open))) (* 3.3 fit) (+ 0.1 (* 0.55 fit))))
         (let cam (Geo.camera eye target 0.62 aspect))
         (let moving (if (>= (.leaf lay) 0) true (if (> open 0.01) (< open 0.99) false)))
         (let _in
@@ -3957,7 +3966,13 @@
           (0
             (do
               (let top (+ (+ bt (* (Std.Float.from_int BinderHinge3D.leaves) lt)) bt))
-              (* Ui.pw (/ (.x (Geo.hit_plane_y (.cam a) d top)) BinderHinge3D.bw))))
+              (*
+                Ui.pw
+                (+
+                  BinderHinge3D.spine_art
+                  (*
+                    (- 1.0 BinderHinge3D.spine_art)
+                    (/ (.x (Geo.hit_plane_y (.cam a) d top)) BinderHinge3D.bw))))))
           (1
             (*
               Ui.pw

@@ -162,7 +162,7 @@ Hyprland changes stay in RAM; `hyprctl reload` puts your config values back.
   - A soft gutter valley falls on the pages, the endpapers and the page edges, with a faint highlight on each page's shoulder.
   - The pages dip only slightly into the binding (`BinderHinge3D.sag`).
   - The two page blocks meet at the spine, each with a page-edge face toward the gutter.
-  - The leather spine is rounded and flattens as the cover opens.
+  - The leather spine is rounded and flattens as the cover opens. It wears the gold bands and the "O · VOL. I" label, so the front board shows only the cover; the shut book is seen a little from its spine side.
   - A satin ribbon hangs from the tail.
   Clicks and slider drags ray-cast onto the curled surface (`Book.curl_hit`).
 - **10-strip paper turn** (`BinderHinge3D.solve_real_paper_turn`). The strips are chained
