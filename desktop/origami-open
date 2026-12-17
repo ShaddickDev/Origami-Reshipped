@@ -1,4 +1,18 @@
 #!/bin/sh
 # Open Origami, or close it if it is already on the desktop (it has no window to close).
 pkill -x origami && exit 0
+# The Omarchy shell shows "Launching Origami…" 2 s after a launch unless a new window has
+# appeared by then, and keeps it up for 15 s. Origami is a layer surface, never a window,
+# so the shell never sees it arrive: dismiss the notice as it comes up.
+if command -v omarchy-shell >/dev/null 2>&1; then
+  (
+    sleep 1.4
+    i=0
+    while [ "$i" -lt 40 ]; do
+      omarchy-shell -q shell hide omarchy.osd
+      sleep 0.04
+      i=$((i + 1))
+    done
+  ) >/dev/null 2>&1 &
+fi
 exec "$HOME/.local/bin/origami" "$@"

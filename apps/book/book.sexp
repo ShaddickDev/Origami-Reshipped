@@ -1293,74 +1293,149 @@
               (_ (p12 c)))))))
 
     (fn cover
-      (doc "Leather board: stitching, brass corners, foil title, turning diamond prism.")
+      (doc "The front board of a bound hardcover: a raised spine with gold bands and a spine label, the hinge groove, blind-tooled and gold fillets, a sunken title panel with the foil title, the turning fold emblem, riveted brass corners, and the stock and open controls stamped in foil.")
       ((c Ui.Ctx)) (returns Unit) (effects) (errors)
       (do
         (let p (.pal c))
         (let cv (.cv c))
         (let w Ui.pw)
         (let h Ui.ph)
-        (Paint.textured cv 0.0 0.0 w h (.cover p) Paint.leather)
-        (Paint.rect cv 0.0 0.0 26.0 h (Paint.Rgba .r 0.0 .g 0.0 .b 0.0 .a 0.18))
-        (Paint.rect cv 26.0 0.0 3.0 h (Paint.Rgba .r 1.0 .g 1.0 .b 1.0 .a 0.06))
-        (Paint.dashed cv 44.0 30.0 (- w 74.0) (- h 60.0) 2.0 9.0 (Paint.alpha (.gold p) 0.55))
-        (Paint.frame cv 58.0 44.0 (- w 102.0) (- h 88.0) 1.0 (Paint.alpha (.gold p) 0.35))
-        (corner c (- w 0.0) 0.0 -1.0 1.0)
-        (corner c (- w 0.0) h -1.0 -1.0)
         (let gold (.gold p))
-        (let shadow (Paint.Rgba .r 0.0 .g 0.0 .b 0.0 .a 0.45))
+        (let dark (Paint.Rgba .r 0.0 .g 0.0 .b 0.0 .a 0.3))
+        (let lit (Paint.Rgba .r 1.0 .g 1.0 .b 1.0 .a 0.08))
+        (Paint.textured cv 0.0 0.0 w h (.cover p) Paint.leather)
+        (Paint.rect cv 0.0 0.0 90.0 h (Paint.Rgba .r 0.0 .g 0.0 .b 0.0 .a 0.16))
+        (Paint.rect cv 0.0 0.0 10.0 h (Paint.Rgba .r 0.0 .g 0.0 .b 0.0 .a 0.18))
+        (Paint.rect cv 28.0 0.0 36.0 h (Paint.Rgba .r 1.0 .g 1.0 .b 1.0 .a 0.018))
+        (band c 70.0)
+        (band c 250.0)
+        (band c 806.0)
+        (band c 986.0)
+        (Paint.rrect cv 14.0 104.0 62.0 112.0 4.0 (Paint.Rgba .r 0.0 .g 0.0 .b 0.0 .a 0.28))
+        (Paint.rframe cv 14.0 104.0 62.0 112.0 4.0 1.2 (Paint.alpha gold 0.8))
+        (let _sp (Paint.text_center cv (.at c) Ui.serif 45.0 152.0 22.0 gold "O"))
+        (let _sv
+          (Paint.text_center cv (.at c) Ui.mono 45.0 190.0 11.0 (Paint.alpha gold 0.85) "VOL. I"))
+        ()
+        ()
+        (Paint.rect cv 88.0 0.0 5.0 h (Paint.Rgba .r 0.0 .g 0.0 .b 0.0 .a 0.42))
+        (Paint.rect cv 93.0 0.0 2.0 h (Paint.Rgba .r 1.0 .g 1.0 .b 1.0 .a 0.1))
+        (Paint.rect cv 98.0 0.0 1.0 h (Paint.Rgba .r 0.0 .g 0.0 .b 0.0 .a 0.18))
+        (let fx 122.0)
+        (let fw (- w 152.0))
+        (Paint.frame cv fx 34.0 fw (- h 68.0) 1.0 dark)
+        (Paint.frame cv (+ fx 1.0) 35.0 fw (- h 68.0) 1.0 lit)
+        (Paint.frame cv (+ fx 12.0) 46.0 (- fw 24.0) (- h 92.0) 1.6 (Paint.alpha gold 0.75))
+        (Paint.dashed cv (+ fx 20.0) 54.0 (- fw 40.0) (- h 108.0) 1.5 8.0 (Paint.alpha gold 0.4))
+        (corner c w 0.0 -1.0 1.0)
+        (corner c w h -1.0 -1.0)
+        (let cx (+ fx (* 0.5 fw)))
+        (let px (- cx 230.0))
+        (Paint.rrect cv px 150.0 460.0 210.0 6.0 (Paint.Rgba .r 0.0 .g 0.0 .b 0.0 .a 0.2))
+        (Paint.rect cv px 150.0 460.0 4.0 (Paint.Rgba .r 0.0 .g 0.0 .b 0.0 .a 0.35))
+        (Paint.rect cv px 150.0 4.0 210.0 (Paint.Rgba .r 0.0 .g 0.0 .b 0.0 .a 0.25))
+        (Paint.rect cv px 357.0 460.0 3.0 (Paint.Rgba .r 1.0 .g 1.0 .b 1.0 .a 0.1))
+        (Paint.rect cv (+ px 457.0) 150.0 3.0 210.0 (Paint.Rgba .r 1.0 .g 1.0 .b 1.0 .a 0.07))
+        (Paint.rframe cv (+ px 10.0) 160.0 440.0 190.0 4.0 1.4 (Paint.alpha gold 0.8))
         (let _s1
-          (Paint.text_center cv (.at c) Ui.bold (+ (* 0.5 w) 2.0) 252.0 70.0 shadow "ORIGAMI"))
-        (let _t1 (Paint.text_center cv (.at c) Ui.bold (* 0.5 w) 250.0 70.0 gold "ORIGAMI"))
+          (Paint.text_center
+            cv
+            (.at c)
+            Ui.bold
+            (+ cx 2.0)
+            255.0
+            70.0
+            (Paint.Rgba .r 0.0 .g 0.0 .b 0.0 .a 0.5)
+            "ORIGAMI"))
+        (let _h1
+          (Paint.text_center
+            cv
+            (.at c)
+            Ui.bold
+            (- cx 1.0)
+            251.0
+            70.0
+            (Paint.Rgba .r 1.0 .g 0.95 .b 0.8 .a 0.35)
+            "ORIGAMI"))
+        (let _t1 (Paint.text_center cv (.at c) Ui.bold cx 253.0 70.0 gold "ORIGAMI"))
+        (Paint.rect cv (- cx 80.0) 280.0 160.0 1.5 (Paint.alpha gold 0.7))
         (let _t2
           (Paint.text_center
             cv
             (.at c)
             Ui.ital
-            (* 0.5 w)
-            312.0
-            34.0
-            (Paint.alpha gold 0.9)
+            cx
+            322.0
+            32.0
+            (Paint.alpha gold 0.92)
             "The Book of Aesthetics"))
-        (Paint.rect cv (- (* 0.5 w) 90.0) 340.0 180.0 1.5 (Paint.alpha gold 0.6))
-        (prism c (* 0.5 w) 560.0 150.0 (.time c))
-        (let st (.st c))
+        (prism c cx 580.0 140.0 (.time c))
         (let _f
           (Paint.text_center
             cv
             (.at c)
             Ui.mono
-            (* 0.5 w)
-            790.0
-            14.0
+            cx
+            800.0
+            15.0
             (Paint.alpha gold 0.8)
-            (cat ["ACTIVE FOLD  ·  " (.name p)])))
-        (let bx (- (* 0.5 w) 150.0))
-        (let _l (Ui.pill_in c bx 830.0 "Light" (Std.Bool.not (.dark p)) 1200 (.gold p) (.cover p)))
-        (let _d (Ui.pill_in c (+ bx 84.0) 830.0 "Dark" (.dark p) 1201 (.gold p) (.cover p)))
-        (let _o (Ui.pill_in c (+ bx 170.0) 830.0 "Open ↗" false 1100 (.gold p) (.cover p)))
-        (let _u
-          (Ui.pill_in c (- (* 0.5 w) 70.0) 884.0 "Unfold Stock" false 1105 (.gold p) (.cover p)))
+            (cat ["ACTIVE FOLD · " (.name p)])))
+        (Paint.rect cv (- cx 200.0) 826.0 400.0 1.0 (Paint.alpha gold 0.4))
+        (Paint.rect cv (- cx 200.0) 900.0 400.0 1.0 (Paint.alpha gold 0.4))
+        (let lw (Ui.width c Ui.mono 19.0 "LIGHT"))
+        (let dw (Ui.width c Ui.mono 19.0 "DARK"))
+        (let ow (Ui.width c Ui.mono 19.0 "OPEN"))
+        (let uw (Ui.width c Ui.mono 19.0 "UNFOLD STOCK"))
+        (let gap 30.0)
+        (let total (+ (+ (+ lw dw) (+ ow uw)) (* 3.0 gap)))
+        (let x0 (- cx (* 0.5 total)))
+        (let _l (foil c x0 870.0 "LIGHT" (Std.Bool.not (.dark p)) 1200))
+        (let x1 (+ x0 (+ lw gap)))
+        (let _d (foil c x1 870.0 "DARK" (.dark p) 1201))
+        (let x2 (+ x1 (+ dw gap)))
+        (let _o (foil c x2 870.0 "OPEN" false 1100))
+        (let x3 (+ x2 (+ ow gap)))
+        (let _u (foil c x3 870.0 "UNFOLD STOCK" false 1105))
+        (Paint.rect cv (- x1 (* 0.5 gap)) 858.0 1.0 18.0 (Paint.alpha gold 0.45))
+        (Paint.rect cv (- x2 (* 0.5 gap)) 858.0 1.0 18.0 (Paint.alpha gold 0.45))
+        (Paint.rect cv (- x3 (* 0.5 gap)) 858.0 1.0 18.0 (Paint.alpha gold 0.45))
         (let _v
           (Paint.text_center
             cv
             (.at c)
             Ui.mono
-            (* 0.5 w)
-            980.0
+            cx
+            968.0
             11.0
             (Paint.alpha gold 0.5)
             "hand-bound in pure ship-lang"))
         ()))
 
     (fn corner
-      (doc "Burnished brass corner guard at (x,y) pointing inward by (sx,sy).")
+      (doc "Brass corner guard at (x,y) pointing inward by (sx,sy): a folded metal triangle with a lit edge and a rivet.")
       ((c Ui.Ctx) (x Std.Float) (y Std.Float) (sx Std.Float) (sy Std.Float))
       (returns Unit) (effects) (errors)
       (do
-        (let k 70.0)
+        (let k 74.0)
+        (let cv (.cv c))
         (Paint.quad
-          (.cv c)
+          cv
+          (+ x (* sx 3.0))
+          (+ y (* sy 3.0))
+          (+ x (* sx (+ k 3.0)))
+          (+ y (* sy 3.0))
+          (+ x (* sx 3.0))
+          (+ y (* sy (+ k 3.0)))
+          (+ x (* sx 3.0))
+          (+ y (* sy (+ k 3.0)))
+          0.0
+          0.0
+          1.0
+          1.0
+          (Paint.Rgba .r 0.0 .g 0.0 .b 0.0 .a 0.35)
+          Paint.brass)
+        (Paint.quad
+          cv
           x
           y
           (+ x (* sx k))
@@ -1376,13 +1451,29 @@
           (.gold (.pal c))
           Paint.brass)
         (Paint.line
-          (.cv c)
+          cv
           (+ x (* sx k))
           y
           x
           (+ y (* sy k))
-          2.0
-          (Paint.Rgba .r 0.0 .g 0.0 .b 0.0 .a 0.3))))
+          2.5
+          (Paint.Rgba .r 1.0 .g 0.95 .b 0.75 .a 0.45))
+        (Paint.rrect
+          cv
+          (- (+ x (* sx 20.0)) 4.0)
+          (- (+ y (* sy 20.0)) 4.0)
+          8.0
+          8.0
+          4.0
+          (Paint.Rgba .r 0.0 .g 0.0 .b 0.0 .a 0.35))
+        (Paint.rrect
+          cv
+          (- (+ x (* sx 20.0)) 3.0)
+          (- (+ y (* sy 20.0)) 3.5)
+          6.0
+          6.0
+          3.0
+          (Paint.Rgba .r 1.0 .g 0.93 .b 0.7 .a 0.8))))
 
     (fn prism
       (doc "Wireframe diamond prism, rotated by time.")
@@ -2280,7 +2371,40 @@
         (let e (Ui.txt c Ui.ital (+ m 40.0) 680.0 80.0 ink "Luke Shaddick"))
         (Paint.line (.cv c) (+ m 30.0) 702.0 (- e 20.0) 692.0 2.2 ink)
         (Paint.line (.cv c) (- e 20.0) 692.0 (+ e 30.0) 672.0 1.6 ink)
-        ())))
+        ()))
+
+    (fn foil
+      (doc "A foil-stamped word on the cover that acts like a button: full gold and underlined when active, dimmer when not. Returns its width.")
+      ((c Ui.Ctx) (x Std.Float) (y Std.Float) (label String) (active Bool) (action Int))
+      (returns Std.Float) (effects) (errors)
+      (do
+        (let gold (.gold (.pal c)))
+        (let w (Ui.width c Ui.mono 19.0 label))
+        (let _s
+          (Ui.txt
+            c
+            Ui.mono
+            (+ x 1.0)
+            (+ y 1.5)
+            19.0
+            (Paint.Rgba .r 0.0 .g 0.0 .b 0.0 .a 0.4)
+            label))
+        (let _t (Ui.txt c Ui.mono x y 19.0 (if active gold (Paint.alpha gold 0.7)) label))
+        (if active (Paint.rect (.cv c) x (+ y 7.0) w 1.5 gold) ())
+        (Ui.hit c (- x 10.0) (- y 24.0) (+ w 20.0) 38.0 action)
+        w))
+
+    (fn band
+      (doc "A raised gold band across the spine at y: the cord under the leather, lit from above.")
+      ((c Ui.Ctx) (y Std.Float)) (returns Unit) (effects) (errors)
+      (do
+        (let cv (.cv c))
+        (let gold (.gold (.pal c)))
+        (Paint.rect cv 6.0 (- y 9.0) 78.0 18.0 (Paint.Rgba .r 0.0 .g 0.0 .b 0.0 .a 0.22))
+        (Paint.rect cv 6.0 (- y 8.0) 78.0 7.0 (Paint.Rgba .r 1.0 .g 1.0 .b 1.0 .a 0.1))
+        (Paint.rect cv 6.0 (- y 4.0) 78.0 2.0 (Paint.alpha gold 0.95))
+        (Paint.rect cv 6.0 (+ y 2.0) 78.0 2.0 (Paint.alpha gold 0.95))
+        (Paint.rect cv 6.0 (+ y 8.0) 78.0 2.0 (Paint.Rgba .r 0.0 .g 0.0 .b 0.0 .a 0.35)))))
 
   (module Geo
     (doc "Vectors, camera, and mesh emission. One shared 3D space: spine on the z axis at x = 0, y up, reader at +z.")
