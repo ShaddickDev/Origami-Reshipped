@@ -7,7 +7,9 @@ cd "$(dirname "$0")"
 install -Dm755 bin/origami "$HOME/.local/bin/origami"
 install -Dm755 bin/kami "$HOME/.local/bin/kami"
 install -Dm755 desktop/origami-open "$HOME/.local/bin/origami-open"
-install -Dm644 desktop/origami.svg "$HOME/.local/share/icons/hicolor/scalable/apps/origami.svg"
+# The app icon is the book's own front cover, rendered by the book.
+install -Dm644 desktop/origami.png "$HOME/.local/share/icons/hicolor/512x512/apps/origami.png"
+rm -f "$HOME/.local/share/icons/hicolor/scalable/apps/origami.svg"
 install -Dm644 desktop/origami.desktop "$HOME/.local/share/applications/origami.desktop"
 mkdir -p "$HOME/.config/systemd/user"
 for u in kami.service kami.path kami-sync.service kami-sync.timer; do

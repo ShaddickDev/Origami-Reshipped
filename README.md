@@ -3,10 +3,7 @@
 A 3D hardcover book you can open on your Omarchy desktop. It is written in Ship-Lang and
 rendered with Ship's own Vulkan runtime (`Std.Gpu` + `Std.Window`, through Wayland).
 
-![closed](docs/shots/01-closed.png)
-![turning](docs/shots/04-turn-early.png)
-![display matrix](docs/shots/17-display-matrix.png)
-![every spread on the Sumi stock](docs/shots/18-all-spreads-sumi.png)
+![Flicking through Origami: the cover opens and every page turns](docs/flip.gif)
 
 ## Install it as an app
 
@@ -23,7 +20,7 @@ cd ~/Work/Origami
 
 This builds the app and installs:
 - `origami`, `kami` and the `origami-open` launcher in `~/.local/bin`;
-- the icon;
+- the icon: the book's own front cover;
 - a launcher entry in `~/.local/share/applications/origami.desktop`;
 - kami's systemd units in `~/.config/systemd/user`.
 
@@ -32,7 +29,7 @@ Open **Origami** from Omarchy's app launcher (`Super + Space`, then type "origam
 To uninstall:
 ```bash
 systemctl --user disable --now kami.path
-rm ~/.local/bin/{origami,kami,origami-open} ~/.local/share/applications/origami.desktop ~/.local/share/icons/hicolor/scalable/apps/origami.svg ~/.config/systemd/user/kami.{path,service}
+rm ~/.local/bin/{origami,kami,origami-open} ~/.local/share/applications/origami.desktop ~/.local/share/icons/hicolor/512x512/apps/origami.png ~/.config/systemd/user/kami.{path,service}
 ```
 
 ## Run it from the workspace
@@ -52,7 +49,7 @@ cd ~/Work/Origami
 | `Home` / `End` | Cover / colophon |
 | `Esc` | Close the cover, then quit · `q` quits |
 
-`./bin/origami --shot DIR` renders the test poses in `docs/shots/` offscreen, and writes `DIR/audit.txt`. The audit clicks every control on every spread through the real 3D path (it projects each control's centre to the screen, then ray-casts the click back) and checks that the right thing happens, including the closed cover and every chapter tab. The latest run passed all 148 controls.
+`./bin/origami --shot DIR` renders the test poses in `docs/shots/` offscreen, and writes `DIR/audit.txt`. `./bin/origami --flip DIR` renders every frame of the book opening and flicking through each page; `docs/flip.gif` is made from those frames. The audit clicks every control on every spread through the real 3D path (it projects each control's centre to the screen, then ray-casts the click back) and checks that the right thing happens, including the closed cover and every chapter tab. The latest run passed all 148 controls.
 That includes a scripted 3D click on "Try" for Aizome on p. 05.
 
 ## On the desktop, not in a window
@@ -198,7 +195,7 @@ Hyprland changes stay in RAM; `hyprctl reload` puts your config values back.
 - **Layer-shell lives in a patched runtime**, not upstream Ship; a Ship nightly update won't carry it.
 - **Some controls are only shown.** The AI prompter, hotkey deck and spotlight are drawn,
   but they don't do anything yet.
-- **The colophon credits follow the master plan** (`teej_tv`, Omarchy, Luke Shaddick). The
+- **The colophon credits follow the master plan** (`teej_tv`, Omarchy, @ShaddickDev). The
   Gemini guide says `teej_dv` / `dhh` / `LukeTBG`, so confirm which is right.
 
 ## Code map (`apps/book`, a Ship CAD codebase; edit with `ship edit`, not a text editor)

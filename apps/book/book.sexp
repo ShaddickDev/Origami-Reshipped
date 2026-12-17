@@ -2419,9 +2419,9 @@
         (let y1 (Ui.card c m 316.0 680.0 96.0 "PLATFORM & ECOSYSTEM" ""))
         (Ui.body c x (+ y1 24.0) "Built for Omarchy")
         (let y2 (Ui.card c m 428.0 680.0 96.0 "AUTHOR & DESIGN" ""))
-        (Ui.body c x (+ y2 24.0) "Luke Shaddick")
+        (Ui.body c x (+ y2 24.0) "@ShaddickDev")
         (let ink (Paint.mix (.ink p) (.blue p) 0.55))
-        (let e (Ui.txt c Ui.ital (+ m 40.0) 680.0 80.0 ink "Luke Shaddick"))
+        (let e (Ui.txt c Ui.ital (+ m 40.0) 680.0 80.0 ink "@ShaddickDev"))
         (Paint.line (.cv c) (+ m 30.0) 702.0 (- e 20.0) 692.0 2.2 ink)
         (Paint.line (.cv c) (- e 20.0) 692.0 (+ e 30.0) 672.0 1.6 ink)
         ()))
@@ -4558,8 +4558,12 @@
       (do
         (let fs (fonts))
         (let found (Sys.plugins (Sys.env "HOME" "/root")))
-        (if (&& (>= (Std.Array.len args) 2) (== (Std.Array.at args 0) "--shot"))
-          (shots (Std.Array.at args 1) fs found (Sys.env "XDG_RUNTIME_DIR" "/tmp"))
+        (if (&&
+            (>= (Std.Array.len args) 2)
+            (|| (== (Std.Array.at args 0) "--shot") (== (Std.Array.at args 0) "--flip")))
+          (if (== (Std.Array.at args 0) "--flip")
+            (flip (Std.Array.at args 1) fs found (Sys.env "XDG_RUNTIME_DIR" "/tmp"))
+            (shots (Std.Array.at args 1) fs found (Sys.env "XDG_RUNTIME_DIR" "/tmp")))
           (window
             fs
             found
@@ -4779,7 +4783,54 @@
           ((error :fs.escapes_root) ())
           ((error (:fs.io _m)) ())
           (_ ()))
-        fails)))
+        fails))
+
+    (fn flip
+      (doc "Render the book opening and flicking through every spread, one numbered PNG per frame (DIR/f000.png on), for the README GIF.")
+      ((dir String) (fs (Std.Array Std.Font)) (found (Std.Array String)) (runtime String))
+      (returns Unit)
+      (effects Std.Gpu.Service Std.Files.Read.Service Std.Files.Write.Service Std.Net.Unix.Service)
+      (errors
+        (:unavailable String)
+        (:gpu_error String)
+        (:shader_compile String)
+        (:font.invalid String)
+        :surface_lost)
+      (do
+        (let s (Std.Gpu.open_offscreen 1600 1000 Std.Window.SurfaceFormat.Rgba8UnormSrgb))
+        (let (mut b) (with (Book.init s fs found runtime "") .st Kami.initial))
+        (let (mut n) 0)
+        (let name
+          (fn ((i Int))
+            (Std.String.join
+              ["f" (if (< i 10) "00" (if (< i 100) "0" "")) (Std.Int.to_string i)]
+              (~sep ""))))
+        (let (mut k) 0)
+        (while (< k 8)
+          (do (set b (shot b dir (name n) 0 -1 0.0 1)) (set n (+ n 1)) (set k (+ k 1))))
+        (set k 0)
+        (while (<= k 16)
+          (do
+            (set b (shot b dir (name n) 0 0 (/ (Std.Float.from_int k) 16.0) 1))
+            (set n (+ n 1))
+            (set k (+ k 1))))
+        (let (mut t) 1)
+        (while (< t 7)
+          (do
+            (set k 0)
+            (while (< k 10)
+              (do (set b (shot b dir (name n) t -1 0.0 1)) (set n (+ n 1)) (set k (+ k 1))))
+            (set k 1)
+            (while (< k 14)
+              (do
+                (set b (shot b dir (name n) t t (/ (Std.Float.from_int k) 14.0) 1))
+                (set n (+ n 1))
+                (set k (+ k 1))))
+            (set t (+ t 1))))
+        (set k 0)
+        (while (< k 16)
+          (do (set b (shot b dir (name n) 7 -1 0.0 1)) (set n (+ n 1)) (set k (+ k 1))))
+        (Std.Gpu.close s))))
 
   (module (foreign "C")
     Surface
