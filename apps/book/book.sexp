@@ -482,7 +482,7 @@
 
     (let scene
       (doc "Book scene (kind 6 is the book's own vermilion ink cursor): two-sided paper with UV-locked front/back textures, leather, page edges, no desk: a premultiplied shadow cast onto the desktop behind, offset and blurred so the book reads as lifted off it.")
-      "struct U { r0: vec4<f32>, r1: vec4<f32>, r2: vec4<f32>, r3: vec4<f32>, light: vec4<f32>, leather: vec4<f32>, paper: vec4<f32>, desk: vec4<f32>, edge: vec4<f32>, book: vec4<f32> };\n@group(0) @binding(0) var<uniform> u: U;\n@group(0) @binding(1) var tfront: texture_2d<f32>;\n@group(0) @binding(2) var tback: texture_2d<f32>;\n@group(0) @binding(3) var samp: sampler;\nstruct VIn { @location(0) p: vec3<f32>, @location(1) n: vec3<f32>, @location(2) uv: vec2<f32>, @location(3) k: f32 };\nstruct VOut { @builtin(position) pos: vec4<f32>, @location(0) wp: vec3<f32>, @location(1) n: vec3<f32>, @location(2) uv: vec2<f32>, @location(3) k: f32 };\nstruct FIn { @builtin(position) pos: vec4<f32>, @builtin(front_facing) ff: bool, @location(0) wp: vec3<f32>, @location(1) n: vec3<f32>, @location(2) uv: vec2<f32>, @location(3) k: f32 };\nfn hash2(p: vec2<f32>) -> f32 { return fract(sin(dot(p, vec2<f32>(127.1, 311.7))) * 43758.5453); }\nfn vnoise(p: vec2<f32>) -> f32 {\n  let i = floor(p); let f = fract(p); let w = f * f * (vec2<f32>(3.0, 3.0) - 2.0 * f);\n  return mix(mix(hash2(i), hash2(i + vec2<f32>(1.0, 0.0)), w.x), mix(hash2(i + vec2<f32>(0.0, 1.0)), hash2(i + vec2<f32>(1.0, 1.0)), w.x), w.y);\n}\nfn sd_tri(p: vec2<f32>, p0: vec2<f32>, p1: vec2<f32>, p2: vec2<f32>) -> f32 {\n  let e0 = p1 - p0; let e1 = p2 - p1; let e2 = p0 - p2;\n  let v0 = p - p0; let v1 = p - p1; let v2 = p - p2;\n  let pq0 = v0 - e0 * clamp(dot(v0, e0) / dot(e0, e0), 0.0, 1.0);\n  let pq1 = v1 - e1 * clamp(dot(v1, e1) / dot(e1, e1), 0.0, 1.0);\n  let pq2 = v2 - e2 * clamp(dot(v2, e2) / dot(e2, e2), 0.0, 1.0);\n  let s = sign(e0.x * e2.y - e0.y * e2.x);\n  let d = min(min(vec2<f32>(dot(pq0, pq0), s * (v0.x * e0.y - v0.y * e0.x)), vec2<f32>(dot(pq1, pq1), s * (v1.x * e1.y - v1.y * e1.x))), vec2<f32>(dot(pq2, pq2), s * (v2.x * e2.y - v2.y * e2.x)));\n  return -sqrt(d.x) * sign(d.y);\n}\n@vertex fn vs_main(v: VIn) -> VOut {\n  var o: VOut;\n  let p = vec4<f32>(v.p, 1.0);\n  o.pos = vec4<f32>(dot(u.r0, p), dot(u.r1, p), dot(u.r2, p), dot(u.r3, p));\n  o.wp = v.p; o.n = v.n; o.uv = v.uv; o.k = v.k;\n  return o;\n}\n@fragment fn fs_main(i: FIn) -> @location(0) vec4<f32> {\n  let fa = textureSample(tfront, samp, i.uv);\n  let fb = textureSample(tback, samp, vec2<f32>(1.0 - i.uv.x, i.uv.y));\n  let fc = textureSample(tback, samp, i.uv);\n  if (i.k > 5.5) {\n    let q = vec2<f32>(i.uv.x * 0.8, i.uv.y);\n    let d = sd_tri(q, vec2<f32>(0.04, 0.04), vec2<f32>(0.04, 0.9), vec2<f32>(0.64, 0.64));\n    if (d > 0.06) { discard; }\n    var col = vec3<f32>(0.62, 0.05, 0.02);\n    if (d > -0.02) { col = u.paper.rgb; }\n    if (d > 0.035) { col = vec3<f32>(0.04, 0.03, 0.03); }\n    return vec4<f32>(col, 1.0);\n  }\n  var n = normalize(i.n);\n  let up_side = !i.ff;\n  if (!up_side) { n = -n; }\n  let l = normalize(u.light.xyz);\n  let dif = max(dot(n, l), 0.0);\n  var base = vec3<f32>(1.0, 0.0, 1.0);\n  var spec = 0.0;\n  var amb = 0.46;\n  if (i.k < 0.5) {\n    if (up_side) { base = fa.rgb; } else { base = fb.rgb; }\n  } else if (i.k < 1.5) {\n    let q = i.wp.xz * 90.0;\n    base = u.leather.rgb * (0.8 + 0.3 * vnoise(q) + 0.1 * hash2(q));\n    let h = normalize(l + normalize(vec3<f32>(0.0, 3.0, 2.5) - i.wp));\n    spec = pow(max(dot(n, h), 0.0), 24.0) * 0.18;\n  } else if (i.k < 2.5) {\n    let s = fract(i.wp.y * 700.0 + vnoise(i.wp.xz * 40.0) * 0.6);\n    base = u.edge.rgb * (0.86 + 0.14 * smoothstep(0.2, 0.8, s));\n  } else if (i.k < 3.5) {\n    let dx = max(max(u.book.x - i.wp.x, i.wp.x - u.book.y), 0.0);\n    let dz = max(max(u.book.z - i.wp.z, i.wp.z - u.book.w), 0.0);\n    let contact = 0.30 * exp(-sqrt(dx * dx + dz * dz) * 30.0);\n    let q = i.wp.xz - vec2<f32>(0.05, 0.11);\n    let ex = max(max(u.book.x + 0.03 - q.x, q.x - u.book.y + 0.03), 0.0);\n    let ez = max(max(u.book.z + 0.03 - q.y, q.y - u.book.w + 0.03), 0.0);\n    let e = sqrt(ex * ex + ez * ez);\n    let lifted = 0.55 * exp(-e * 7.5);\n    let sh = 1.0 - (1.0 - contact) * (1.0 - lifted) + (hash2(i.pos.xy) - 0.5) / 255.0;\n    if (sh < 0.006) { discard; }\n    return vec4<f32>(0.0, 0.0, 0.0, sh);\n  } else if (i.k < 4.5) {\n    base = fa.rgb;\n  } else {\n    base = fc.rgb;\n  }\n  var gutter = 1.0;\n  if (i.k < 0.5 || (i.k > 3.5 && i.k < 4.5)) { gutter = 1.0 - 0.28 * exp(-abs(i.wp.x) * 22.0); }\n  let lit = base * (amb + 0.68 * dif) * gutter + vec3<f32>(spec, spec, spec);\n  return vec4<f32>(lit, 1.0);\n}"))
+      "struct U { r0: vec4<f32>, r1: vec4<f32>, r2: vec4<f32>, r3: vec4<f32>, light: vec4<f32>, leather: vec4<f32>, paper: vec4<f32>, desk: vec4<f32>, edge: vec4<f32>, book: vec4<f32> };\n@group(0) @binding(0) var<uniform> u: U;\n@group(0) @binding(1) var tfront: texture_2d<f32>;\n@group(0) @binding(2) var tback: texture_2d<f32>;\n@group(0) @binding(3) var samp: sampler;\nstruct VIn { @location(0) p: vec3<f32>, @location(1) n: vec3<f32>, @location(2) uv: vec2<f32>, @location(3) k: f32 };\nstruct VOut { @builtin(position) pos: vec4<f32>, @location(0) wp: vec3<f32>, @location(1) n: vec3<f32>, @location(2) uv: vec2<f32>, @location(3) k: f32 };\nstruct FIn { @builtin(position) pos: vec4<f32>, @builtin(front_facing) ff: bool, @location(0) wp: vec3<f32>, @location(1) n: vec3<f32>, @location(2) uv: vec2<f32>, @location(3) k: f32 };\nfn hash2(p: vec2<f32>) -> f32 { return fract(sin(dot(p, vec2<f32>(127.1, 311.7))) * 43758.5453); }\nfn vnoise(p: vec2<f32>) -> f32 {\n  let i = floor(p); let f = fract(p); let w = f * f * (vec2<f32>(3.0, 3.0) - 2.0 * f);\n  return mix(mix(hash2(i), hash2(i + vec2<f32>(1.0, 0.0)), w.x), mix(hash2(i + vec2<f32>(0.0, 1.0)), hash2(i + vec2<f32>(1.0, 1.0)), w.x), w.y);\n}\nfn sd_tri(p: vec2<f32>, p0: vec2<f32>, p1: vec2<f32>, p2: vec2<f32>) -> f32 {\n  let e0 = p1 - p0; let e1 = p2 - p1; let e2 = p0 - p2;\n  let v0 = p - p0; let v1 = p - p1; let v2 = p - p2;\n  let pq0 = v0 - e0 * clamp(dot(v0, e0) / dot(e0, e0), 0.0, 1.0);\n  let pq1 = v1 - e1 * clamp(dot(v1, e1) / dot(e1, e1), 0.0, 1.0);\n  let pq2 = v2 - e2 * clamp(dot(v2, e2) / dot(e2, e2), 0.0, 1.0);\n  let s = sign(e0.x * e2.y - e0.y * e2.x);\n  let d = min(min(vec2<f32>(dot(pq0, pq0), s * (v0.x * e0.y - v0.y * e0.x)), vec2<f32>(dot(pq1, pq1), s * (v1.x * e1.y - v1.y * e1.x))), vec2<f32>(dot(pq2, pq2), s * (v2.x * e2.y - v2.y * e2.x)));\n  return -sqrt(d.x) * sign(d.y);\n}\nfn tap4(t: texture_2d<f32>, uv: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>) -> vec4<f32> {\n  return 0.25 * (textureSample(t, samp, uv - 0.125 * dx - 0.375 * dy) + textureSample(t, samp, uv + 0.375 * dx - 0.125 * dy) + textureSample(t, samp, uv + 0.125 * dx + 0.375 * dy) + textureSample(t, samp, uv - 0.375 * dx + 0.125 * dy));\n}\n@vertex fn vs_main(v: VIn) -> VOut {\n  var o: VOut;\n  let p = vec4<f32>(v.p, 1.0);\n  o.pos = vec4<f32>(dot(u.r0, p), dot(u.r1, p), dot(u.r2, p), dot(u.r3, p));\n  o.wp = v.p; o.n = v.n; o.uv = v.uv; o.k = v.k;\n  return o;\n}\n@fragment fn fs_main(i: FIn) -> @location(0) vec4<f32> {\n  let dx = dpdx(i.uv); let dy = dpdy(i.uv);\n  let fa = tap4(tfront, i.uv, dx, dy);\n  let fb = tap4(tback, vec2<f32>(1.0 - i.uv.x, i.uv.y), vec2<f32>(-dx.x, dx.y), vec2<f32>(-dy.x, dy.y));\n  let fc = tap4(tback, i.uv, dx, dy);\n  if (i.k > 5.5) {\n    let q = vec2<f32>(i.uv.x * 0.8, i.uv.y);\n    let d = sd_tri(q, vec2<f32>(0.04, 0.04), vec2<f32>(0.04, 0.9), vec2<f32>(0.64, 0.64));\n    if (d > 0.06) { discard; }\n    var col = vec3<f32>(0.62, 0.05, 0.02);\n    if (d > -0.02) { col = u.paper.rgb; }\n    if (d > 0.035) { col = vec3<f32>(0.04, 0.03, 0.03); }\n    return vec4<f32>(col, 1.0);\n  }\n  var n = normalize(i.n);\n  let up_side = !i.ff;\n  if (!up_side) { n = -n; }\n  let l = normalize(u.light.xyz);\n  let dif = max(dot(n, l), 0.0);\n  var base = vec3<f32>(1.0, 0.0, 1.0);\n  var spec = 0.0;\n  var amb = 0.46;\n  var kd = 0.68;\n  if (i.k < 0.5) {\n    if (up_side) { base = fa.rgb; } else { base = fb.rgb; }\n    amb = 0.84; kd = 0.2;\n  } else if (i.k < 1.5) {\n    let q = i.wp.xz * 90.0;\n    base = u.leather.rgb * (0.8 + 0.3 * vnoise(q) + 0.1 * hash2(q));\n    let h = normalize(l + normalize(vec3<f32>(0.0, 3.0, 2.5) - i.wp));\n    spec = pow(max(dot(n, h), 0.0), 24.0) * 0.18;\n  } else if (i.k < 2.5) {\n    let s = fract(i.wp.y * 700.0 + vnoise(i.wp.xz * 40.0) * 0.6);\n    base = u.edge.rgb * (0.86 + 0.14 * smoothstep(0.2, 0.8, s));\n  } else if (i.k < 3.5) {\n    let dx = max(max(u.book.x - i.wp.x, i.wp.x - u.book.y), 0.0);\n    let dz = max(max(u.book.z - i.wp.z, i.wp.z - u.book.w), 0.0);\n    let contact = 0.30 * exp(-sqrt(dx * dx + dz * dz) * 30.0);\n    let q = i.wp.xz - vec2<f32>(0.05, 0.11);\n    let ex = max(max(u.book.x + 0.03 - q.x, q.x - u.book.y + 0.03), 0.0);\n    let ez = max(max(u.book.z + 0.03 - q.y, q.y - u.book.w + 0.03), 0.0);\n    let e = sqrt(ex * ex + ez * ez);\n    let lifted = 0.55 * exp(-e * 7.5);\n    let sh = 1.0 - (1.0 - contact) * (1.0 - lifted) + (hash2(i.pos.xy) - 0.5) / 255.0;\n    if (sh < 0.006) { discard; }\n    return vec4<f32>(0.0, 0.0, 0.0, sh);\n  } else if (i.k < 4.5) {\n    base = fa.rgb; amb = 0.84; kd = 0.2;\n  } else {\n    base = fc.rgb; amb = 0.84; kd = 0.2;\n  }\n  var gutter = 1.0;\n  if (i.k < 0.5 || (i.k > 3.5 && i.k < 4.5)) { gutter = 1.0 - 0.16 * exp(-abs(i.wp.x) * 22.0); }\n  let lit = base * (amb + kd * dif) * gutter + vec3<f32>(spec, spec, spec);\n  return vec4<f32>(lit, 1.0);\n}"))
 
   (module Theme
     (doc "The four Origami paper stocks: leather, paper, card, two fountain-pen inks and the sticky-note colours.")
@@ -619,7 +619,8 @@
         (.spotlight Bool)
         (.flyout Int)
         (.curve Int)
-        (.events Int)))
+        (.events Int)
+        (.kami Bool)))
 
     (let initial
       (doc "Factory state.")
@@ -648,7 +649,8 @@
         .spotlight true
         .flyout 0
         .curve 1
-        .events 0))
+        .events 0
+        .kami true))
 
     (fn bit
       (doc "Is bit i set in mask?")
@@ -711,6 +713,7 @@
           (23 (with n .flyout i))
           (24 (with n .curve i))
           (25 (with n .pause (Std.Bool.not (.pause s))))
+          (26 (with n .kami (Std.Bool.not (.kami s))))
           (_ s))))
 
     (test "actions update state"
@@ -757,6 +760,7 @@
             (i "flyout" (.flyout s))
             (i "curve" (.curve s))
             (i "events" (.events s))
+            (b "kami" (.kami s))
             ")\n"
           ]
           (~sep ""))))
@@ -828,6 +832,7 @@
                     ("reduced" (with s .reduced b))
                     ("pause" (with s .pause b))
                     ("spotlight" (with s .spotlight b))
+                    ("kami" (with s .kami b))
                     (_ s)))
                 ()))
             (set i (+ i (if pair 2 1)))))
@@ -853,6 +858,7 @@
         (.hits (Std.Array.Buf Hit))
         (.st Kami.State)
         (.found (Std.Array String))
+        (.keys (Std.Array String))
         (.rss_kb Int)
         (.time Std.Float)))
 
@@ -896,8 +902,8 @@
       (returns Unit) (effects) (errors)
       (do
         (let p (.pal c))
-        (let head (Paint.alpha (.blue p) 0.9))
-        (let _a (txt c mono margin 50.0 13.0 head chapter))
+        (let head (.blue p))
+        (let _a (txt c mono margin 50.0 15.0 head chapter))
         (let _b
           (Paint.text_right
             (.cv c)
@@ -905,7 +911,7 @@
             mono
             (- pw margin)
             50.0
-            13.0
+            15.0
             head
             (Std.String.join ["P. " (two n)] (~sep ""))))
         (Paint.dotted (.cv c) margin 64.0 (- pw (* 2.0 margin)) 1.4 (Paint.alpha (.blue p) 0.55))
@@ -928,8 +934,8 @@
                 (.at c)
                 mono
                 (- pw margin)
-                (+ by 22.0)
-                13.0
+                (+ by 25.0)
+                15.0
                 (.blue p)
                 files))
             ())
@@ -939,12 +945,13 @@
                 c
                 mono
                 margin
-                (+ by 22.0)
-                13.0
+                (+ by 25.0)
+                15.0
                 (.blue p)
                 (Std.String.join ["pp. " (two (- n 1)) "–" (two n) " of 12"] (~sep ""))))
+            (let _k (switch c 236.0 (+ by 4.0) "KAMI" (.kami (.st c)) 2600))
             (let lbl (if (>= n 12) "Close Book ▮" "Next Page →"))
-            (let w (+ (width c mono 15.0 lbl) 28.0))
+            (let w (+ (width c mono 17.0 lbl) 28.0))
             (let _w (pill c (- (- pw margin) w) by lbl false (if (>= n 12) 1101 1102)))
             ()))))
 
@@ -957,19 +964,19 @@
       (doc "Mono section label with a dotted rule.")
       ((c Ctx) (x Std.Float) (y Std.Float) (s String)) (returns Unit) (effects) (errors)
       (do
-        (let e (txt c mono x y 14.0 (.blue (.pal c)) s))
+        (let e (txt c mono x y 16.0 (.ink (.pal c)) s))
         (Paint.dotted (.cv c) (+ e 10.0) (- y 5.0) 48.0 1.2 (Paint.alpha (.blue (.pal c)) 0.5))
         ()))
 
     (fn body
       (doc "Body copy in sumi ink.")
       ((c Ctx) (x Std.Float) (y Std.Float) (s String)) (returns Unit) (effects) (errors)
-      (do (let _t (txt c serif x y 19.0 (.ink (.pal c)) s)) ()))
+      (do (let _t (txt c serif x y 21.0 (.ink (.pal c)) s)) ()))
 
     (fn note
       (doc "Blue informational readout.")
       ((c Ctx) (x Std.Float) (y Std.Float) (s String)) (returns Unit) (effects) (errors)
-      (do (let _t (txt c mono x y 16.0 (.blue (.pal c)) s)) ()))
+      (do (let _t (txt c mono x y 18.0 (.blue (.pal c)) s)) ()))
 
     (fn pill
       (doc "A red-ink button; filled when active. Returns its width.")
@@ -987,12 +994,12 @@
         (let (mut i) 0)
         (for (l labels)
           (do
-            (let w (+ (width c mono 15.0 l) 28.0))
-            (if (> (+ px w) (- pw (+ margin 16.0))) (do (set px x) (set py (+ py 44.0))) ())
+            (let w (+ (width c mono 17.0 l) 28.0))
+            (if (> (+ px w) (- pw (+ margin 16.0))) (do (set px x) (set py (+ py 48.0))) ())
             (let _w (pill c px py l (== i selected) (+ base i)))
             (set px (+ px (+ w 8.0)))
             (set i (+ i 1))))
-        (+ py 48.0)))
+        (+ py 54.0)))
 
     (fn toggle
       (doc "Rounded red check box with a mono label and ON/OFF readout.")
@@ -1008,14 +1015,14 @@
             (Paint.line (.cv c) (+ x 6.0) (+ y 12.0) (+ x 10.5) (+ y 17.0) 2.4 (.paper p))
             (Paint.line (.cv c) (+ x 10.5) (+ y 17.0) (+ x 18.0) (+ y 7.0) 2.4 (.paper p)))
           ())
-        (let e (txt c mono (+ x 36.0) (+ y 18.0) 15.0 (.ink p) label))
+        (let e (txt c mono (+ x 36.0) (+ y 19.0) 18.0 (.ink p) label))
         (let _o
           (txt
             c
             mono
             (+ e 10.0)
             (+ y 18.0)
-            12.0
+            14.0
             (if on (.red p) (Paint.alpha (.blue p) 0.7))
             (if on "ON" "OFF")))
         (hit c (- x 4.0) (- y 4.0) (+ (- e x) 44.0) 32.0 action)))
@@ -1055,7 +1062,7 @@
         (Paint.textured (.cv c) x y w h col Paint.paper)
         (Paint.rect (.cv c) x y w 6.0 (Paint.Rgba .r 0.0 .g 0.0 .b 0.0 .a 0.09))
         (let ink (on_note c))
-        (let _t (txt c mono (+ x 16.0) (+ y 34.0) 15.0 ink title))
+        (let _t (txt c mono (+ x 16.0) (+ y 34.0) 17.0 ink title))
         (let _g
           (Paint.text_right
             (.cv c)
@@ -1063,7 +1070,7 @@
             mono
             (- (+ x w) 16.0)
             (+ y 34.0)
-            12.0
+            14.0
             (Paint.alpha ink 0.6)
             tag))
         ()))
@@ -1118,14 +1125,14 @@
         (ground Paint.Rgba))
       (returns Std.Float) (effects) (errors)
       (do
-        (let w (+ (width c mono 15.0 label) 28.0))
-        (let h 34.0)
+        (let w (+ (width c mono 17.0 label) 28.0))
+        (let h 38.0)
         (if active
           (Paint.rrect (.cv c) x y w h 6.0 ink)
           (do
             (Paint.rrect (.cv c) x y w h 6.0 (Paint.alpha ground 0.55))
             (Paint.rframe (.cv c) x y w h 6.0 1.5 ink)))
-        (let _t (txt c mono (+ x 14.0) (+ y 23.0) 15.0 (if active ground ink) label))
+        (let _t (txt c mono (+ x 14.0) (+ y 26.0) 17.0 (if active ground ink) label))
         (hit c x y w h action)
         w))
 
@@ -1144,7 +1151,7 @@
       (returns Unit) (effects) (errors)
       (do
         (let p (.pal c))
-        (let _l (txt c mono x (+ y 16.0) 16.0 (.ink p) label))
+        (let _l (txt c mono x (+ y 16.0) 18.0 (.ink p) label))
         (let _v
           (Paint.text_right
             (.cv c)
@@ -1152,7 +1159,7 @@
             mono
             (+ x w)
             (+ y 16.0)
-            16.0
+            18.0
             (.blue p)
             (Std.String.join [(ifs v) unit] (~sep ""))))
         (let f (/ (Std.Float.from_int (- v lo)) (Std.Float.from_int (if (> hi lo) (- hi lo) 1))))
@@ -1177,18 +1184,38 @@
         (let p (.pal c))
         (Paint.rrect (.cv c) x y w h 10.0 (Paint.mix (.paper p) (.edge p) 0.55))
         (Paint.rframe (.cv c) x y w h 10.0 1.5 (Paint.alpha (.blue p) 0.75))
-        (let _t (txt c mono (+ x 16.0) (+ y 30.0) 15.0 (.blue p) title))
+        (let _t (txt c mono (+ x 16.0) (+ y 32.0) 17.0 (.ink p) title))
         (let _g
-          (Paint.text_right
-            (.cv c)
-            (.at c)
+          (Paint.text_right (.cv c) (.at c) mono (- (+ x w) 16.0) (+ y 32.0) 15.0 (.blue p) tag))
+        (+ y 54.0)))
+
+    (fn switch
+      (doc "An on/off switch: a rounded track with a sliding knob, a mono label and the state in words. Returns the x after it.")
+      ((c Ctx) (x Std.Float) (y Std.Float) (label String) (on Bool) (action Int))
+      (returns Std.Float) (effects) (errors)
+      (do
+        (let p (.pal c))
+        (let tw 52.0)
+        (let th 30.0)
+        (if on
+          (Paint.rrect (.cv c) x y tw th 15.0 (.red p))
+          (do
+            (Paint.rrect (.cv c) x y tw th 15.0 (Paint.alpha (.ink p) 0.18))
+            (Paint.rframe (.cv c) x y tw th 15.0 1.4 (Paint.alpha (.ink p) 0.45))))
+        (let kx (if on (+ x 25.0) (+ x 3.0)))
+        (Paint.rrect (.cv c) kx (+ y 3.0) 24.0 24.0 12.0 (.paper p))
+        (let e (txt c mono (+ x 64.0) (+ y 21.0) 17.0 (.ink p) label))
+        (let e2
+          (txt
+            c
             mono
-            (- (+ x w) 16.0)
-            (+ y 30.0)
-            13.0
-            (Paint.alpha (.ink p) 0.55)
-            tag))
-        (+ y 50.0))))
+            (+ e 10.0)
+            (+ y 21.0)
+            17.0
+            (if on (.red p) (Paint.alpha (.ink p) 0.6))
+            (if on "ON" "OFF")))
+        (hit c (- x 4.0) (- y 4.0) (+ (- e2 x) 8.0) (+ th 8.0) action)
+        e2)))
 
   (module Pages
     (doc "What is printed on every page. Texture slots: 0 cover, 1 front endpaper, 2 contents, 3..14 pp. 01-12, 15 back endpaper.")
@@ -1894,7 +1921,7 @@
                 (+ y 26.0)
                 14.0
                 (.blue p)
-                "✓ synced"))
+                "synced"))
             (if (< i 4)
               (Paint.dotted (.cv c) x (+ y 52.0) 646.0 1.0 (Paint.alpha (.blue p) 0.35))
               ())
@@ -1902,7 +1929,7 @@
         ()))
 
     (fn p08
-      (doc "Hotkeys, spotlight, flyout picker.")
+      (doc "Your real Hyprland key bindings, read when the book opens; spotlight and flyout preferences (recorded).")
       ((c Ui.Ctx)) (returns Unit) (effects) (errors)
       (do
         (let p (.pal c))
@@ -1910,39 +1937,26 @@
         (let m Ui.margin)
         (let x (+ m 16.0))
         (Ui.title c 118.0 "Input")
-        (let y0 (Ui.card c m 146.0 680.0 356.0 "HOTKEY DECK" "0 conflicts ✓"))
+        (let live (> (Std.Array.len (.keys c)) 0))
         (let keys
-          [
-            ["SUPER + RETURN" "terminal"]
-            ["SUPER + SPACE" "spotlight"]
-            ["SUPER + O" "open this book"]
-            ["SUPER + /" "flyout picker"]
-            ["SUPER + F" "fullscreen"]
-            ["SUPER + ALT + ←→" "snap halves"]
-          ])
+          (if live
+            (.keys c)
+            ["SUPER + RETURN" "Terminal" "SUPER + ALT + SPACE" "Apps" "SUPER + SPACE" "Omarchy menu"
+              "SUPER + ESC" "System menu" "SUPER + F" "Full screen" "SUPER + W" "Close window"]))
+        (let y0 (Ui.card c m 146.0 680.0 456.0 "HOTKEY DECK" (if live "from Hyprland" "sample")))
         (let (mut i) 0)
-        (for (k keys)
+        (while (&& (< (+ i 1) (Std.Array.len keys)) (< i 14))
           (do
-            (let y (+ y0 (* (Std.Float.from_int i) 48.0)))
-            (Paint.rrect (.cv c) x y 270.0 36.0 6.0 (Paint.alpha (.paper p) 0.8))
-            (Paint.rframe (.cv c) x y 270.0 36.0 6.0 1.2 (Paint.alpha (.ink p) 0.45))
-            (let _a (Ui.txt c Ui.mono (+ x 12.0) (+ y 24.0) 15.0 (.ink p) (Std.Array.at k 0)))
-            (let _b (Ui.txt c Ui.mono (+ x 292.0) (+ y 24.0) 15.0 (.blue p) (Std.Array.at k 1)))
-            (set i (+ i 1))))
-        (let y1 (Ui.card c m 518.0 680.0 170.0 "SPOTLIGHT SEARCH" "SUPER + SPACE"))
+            (let y (+ y0 (* (Std.Float.from_int (/ i 2)) 54.0)))
+            (Paint.rrect (.cv c) x y 300.0 42.0 7.0 (Paint.alpha (.paper p) 0.9))
+            (Paint.rframe (.cv c) x y 300.0 42.0 7.0 1.4 (Paint.alpha (.ink p) 0.5))
+            (let _a (Ui.txt c Ui.mono (+ x 14.0) (+ y 28.0) 17.0 (.ink p) (Std.Array.at keys i)))
+            (let _b
+              (Ui.txt c Ui.mono (+ x 320.0) (+ y 28.0) 17.0 (.blue p) (Std.Array.at keys (+ i 1))))
+            (set i (+ i 2))))
+        (let y1 (Ui.card c m 618.0 680.0 120.0 "SPOTLIGHT" "recorded"))
         (Ui.toggle c x y1 "Fuzzy search & launch overlay" (.spotlight st) 2200)
-        (Paint.rrect (.cv c) x (+ y1 44.0) 646.0 46.0 8.0 (Paint.alpha (.paper p) 0.85))
-        (Paint.rframe (.cv c) x (+ y1 44.0) 646.0 46.0 8.0 1.4 (.blue p))
-        (let _q
-          (Ui.txt
-            c
-            Ui.mono
-            (+ x 16.0)
-            (+ y1 74.0)
-            15.0
-            (Paint.alpha (.blue p) 0.7)
-            "type to search apps, files and stocks…"))
-        (let y2 (Ui.card c m 704.0 680.0 120.0 "FLYOUT PICKER" "SUPER + /"))
+        (let y2 (Ui.card c m 754.0 680.0 130.0 "FLYOUT PICKER" "recorded"))
         (let _y (Ui.pills c x y2 ["Apps" "Files" "Stocks"] (.flyout st) 2300))
         ()))
 
@@ -2098,17 +2112,19 @@
                   (+ y 18.0)
                   13.0
                   (.blue p)
-                  "palette sync ✓"))
+                  "palette sync"))
               (set i (+ i 1)))
             ()))
         (if (== i 0) (Ui.note c x (+ y2 10.0) "no plugins found") ())
-        (let y3 (Ui.card c m 726.0 680.0 130.0 "KAMI · LIVE READOUT" "this process"))
+        (let y3 (Ui.card c m 718.0 680.0 196.0 "KAMI" "applies saved settings"))
         (let mib (/ (Std.Float.from_int (.rss_kb c)) 1024.0))
         (let tenths (Std.Float.whole_to_int (Std.Float.floored (* mib 10.0))))
         (let rs
           (cat [(Ui.ifs (/ tenths 10)) "." (Ui.ifs (Std.Int.remainder tenths 10)) " MiB RSS"]))
         (Ui.note c x (+ y3 8.0) (cat ["this book: " rs " · target 6.4 MiB (daemon)"]))
-        (Ui.note c x (+ y3 36.0) (cat ["state events dispatched: " (Ui.ifs (.events st))]))))
+        (Ui.note c x (+ y3 36.0) (cat ["state events dispatched: " (Ui.ifs (.events st))]))
+        (let _k (Ui.switch c x (+ y3 66.0) "Apply settings to the desktop" (.kami st) 2600))
+        ()))
 
     (fn p12
       (doc "Colophon with the book's only signature.")
@@ -2767,6 +2783,7 @@
         (.g G)
         (.st Kami.State)
         (.found (Std.Array String))
+        (.keys (Std.Array String))
         (.hits (Std.Array (Std.Array Ui.Hit)))
         (.pvb (Std.Array Std.Gpu.RawBuffer))
         (.t Int)
@@ -2901,6 +2918,7 @@
           .g g
           .st Kami.initial
           .found found
+          .keys []
           .hits (Std.Array.Buf.freeze hb)
           .pvb []
           .t 0
@@ -2942,6 +2960,7 @@
             .hits hb
             .st (.st a)
             .found (.found a)
+            .keys (.keys a)
             .rss_kb (.rss a)
             .time (.time a)))
         (Pages.paint c slot)
@@ -3165,7 +3184,7 @@
               a1)))
         (let open (/ (.cover_a lay) BinderHinge3D.pi))
         (let aspect (/ (Std.Float.from_int w) (Std.Float.from_int (if (> h 0) h 1))))
-        (let fit (* (if (< aspect 1.55) (/ 1.55 aspect) 1.0) (if (> w 1700) 1.08 1.0)))
+        (let fit (* (if (< aspect 1.55) (/ 1.55 aspect) 1.0) (if (> w 1700) 0.88 1.0)))
         (let tx (* 0.52 (- 1.0 open)))
         (let target (Geo.v tx 0.0 0.1))
         (let eye (Geo.v tx (* 3.3 fit) (+ 0.1 (* 0.55 fit))))
@@ -3414,9 +3433,9 @@
         :fs.escapes_root
         (:fs.io String))
       [
-        (Sys.font "/usr/share/fonts/noto/NotoSerif-Regular.ttf")
+        (Sys.font "/usr/share/fonts/noto/NotoSerif-Medium.ttf")
         (Sys.font "/usr/share/fonts/noto/NotoSerifDisplay-Italic.ttf")
-        (Sys.font "/usr/share/fonts/TTF/JetBrainsMonoNerdFont-Regular.ttf")
+        (Sys.font "/usr/share/fonts/noto/NotoSansMono-Medium.ttf")
         (Sys.font "/usr/share/fonts/noto/NotoSerif-Bold.ttf")
       ])
 
@@ -3466,6 +3485,7 @@
         (let a10 (click_shot a9 dir "10-click-try-aizome" 4 695.0 640.0))
         (let a11 (click_shot (with a10 .st Kami.initial) dir "11-slider-outer-gap" 2 1060.0 572.0))
         (let _sp (spreads (with a11 .st Kami.initial) dir))
+        (let _au (audit (with a11 .st Kami.initial) dir))
         (Std.Gpu.close s)))
 
     (fn on_key
@@ -3506,7 +3526,8 @@
         (found (Std.Array String))
         (runtime String)
         (hypr String)
-        (st0 Kami.State))
+        (st0 Kami.State)
+        (keys0 (Std.Array String)))
       (returns Unit)
       (effects Std.Gpu.Service Std.Files.Read.Service Std.Files.Write.Service Std.Net.Unix.Service)
       (errors
@@ -3523,7 +3544,8 @@
           .height 1000
           .vsync true
           .format Std.Window.SurfaceFormat.Rgba8UnormSrgb)
-        (fn ((s Std.Gpu.Surface)) (with (Book.init s fs found runtime hypr) .st st0 .sent st0))
+        (fn ((s Std.Gpu.Surface))
+          (with (Book.init s fs found runtime hypr) .st st0 .sent st0 .keys keys0))
         (fn ((a Book.A) (_s Std.Gpu.Surface) (ev Std.Window.Event) (_m Std.Time.Mark))
           (match ev
             ((Std.Window.Event.Frame .dt dt .width w .height h ..)
@@ -3572,7 +3594,8 @@
             found
             (Sys.env "XDG_RUNTIME_DIR" "/tmp")
             (Sys.hypr_socket)
-            (Sys.load_state (Sys.env "XDG_RUNTIME_DIR" "/tmp"))))))
+            (Sys.load_state (Sys.env "XDG_RUNTIME_DIR" "/tmp"))
+            (Hypr.binds (Sys.hypr_socket))))))
 
     (fn click_shot
       (doc "Pose spread t, click at window pixel (x, y), draw and save: proves 3D picking reaches the page controls.")
@@ -3605,7 +3628,99 @@
           (do
             (set b (shot b dir (Std.String.join ["s" (Std.Int.to_string t)] (~sep "")) t -1 0.0 0))
             (set t (+ t 1))))
-        b)))
+        b))
+
+    (fn audit
+      (doc "Click every control on every open spread through the real 3D path (project its centre to the screen, then Book.click) and check the expected thing happens. Writes DIR/audit.txt and returns the number of failures.")
+      ((a Book.A) (dir String))
+      (returns Int)
+      (effects Std.Gpu.Service Std.Files.Read.Service Std.Files.Write.Service Std.Net.Unix.Service)
+      (errors (:gpu_error String) :surface_lost)
+      (do
+        (let lines (Std.Array.Buf.new))
+        (let (mut fails) 0)
+        (let (mut total) 0)
+        (let (mut b) a)
+        (let (mut t) 1)
+        (let calm (fn ((s Kami.State)) (Kami.encode (with s .events 0))))
+        (while (< t 8)
+          (do
+            (set b (shot b dir (Std.String.join ["a" (Std.Int.to_string t)] (~sep "")) t -1 0.0 0))
+            (let lay (Book.layout b))
+            (let hz (* 0.5 BinderHinge3D.ph))
+            (let (mut side) 0)
+            (while (< side 2)
+              (do
+                (let right (== side 1))
+                (let slot (if right (.right_slot lay) (if (> (.left lay) 0) (.left_slot lay) 1)))
+                (let yp
+                  (+
+                    BinderHinge3D.bt
+                    (* (Std.Float.from_int (if right (.right lay) (.left lay))) BinderHinge3D.lt)))
+                (for (h (Std.Array.at (.hits b) slot))
+                  (do
+                    (let cx (+ (.x h) (* 0.5 (.w h))))
+                    (let cy (+ (.y h) (* 0.5 (.h h))))
+                    (let wx
+                      (if right
+                        (* BinderHinge3D.pw (/ cx Ui.pw))
+                        (- (* BinderHinge3D.pw (/ cx Ui.pw)) BinderHinge3D.pw)))
+                    (let wz (- (* BinderHinge3D.ph (/ cy Ui.ph)) hz))
+                    (let s
+                      (Geo.project
+                        (.cam b)
+                        (Geo.v wx yp wz)
+                        (Std.Float.from_int (.w b))
+                        (Std.Float.from_int (.h b))))
+                    (let after (Book.click b (.x s) (.y s)))
+                    (let code (.action h))
+                    (let ok
+                      (if (&& (>= code 1101) (<= code 1103))
+                        (Std.Bool.not (== (.goal after) (.goal b)))
+                        (if (&& (>= code 5101) (<= code 5103))
+                          (== (.drag after) code)
+                          (== (calm (.st after)) (calm (Kami.apply (.st b) code))))))
+                    (set total (+ total 1))
+                    (if ok () (set fails (+ fails 1)))
+                    (Std.Array.Buf.push
+                      lines
+                      (Std.String.join
+                        [
+                          (if ok "ok   " "FAIL ")
+                          "spread "
+                          (Std.Int.to_string t)
+                          (if right " right " " left  ")
+                          (Std.Int.to_string code)
+                          " at page ("
+                          (Std.Int.to_string (Std.Float.whole_to_int (Std.Float.floored cx)))
+                          ","
+                          (Std.Int.to_string (Std.Float.whole_to_int (Std.Float.floored cy)))
+                          ")"
+                          " screen ("
+                          (Std.Int.to_string (Std.Float.whole_to_int (Std.Float.floored (.x s))))
+                          ","
+                          (Std.Int.to_string (Std.Float.whole_to_int (Std.Float.floored (.y s))))
+                          ")\n"
+                        ]
+                        (~sep "")))))
+                (set side (+ side 1))))
+            (set t (+ t 1))))
+        (Std.Array.Buf.push
+          lines
+          (Std.String.join
+            [(Std.Int.to_string fails) " failed of " (Std.Int.to_string total) " controls\n"]
+            (~sep "")))
+        (match (Std.Files.Write.Service.write_bytes
+            (Std.String.join [dir "/audit.txt"] (~sep ""))
+            (Std.String.to_bytes (Std.String.join (Std.Array.Buf.freeze lines) (~sep ""))))
+          ((error :fs.not_found) ())
+          ((error :fs.permission_denied) ())
+          ((error :fs.is_directory) ())
+          ((error :fs.not_directory) ())
+          ((error :fs.escapes_root) ())
+          ((error (:fs.io _m)) ())
+          (_ ()))
+        fails)))
 
   (module (foreign "C")
     Surface
@@ -3778,7 +3893,94 @@
                             (_ ""))))))
                   (set tries (+ tries 1))))
               (Std.Net.Unix.Service.close_stream_raw st)
-              out))))))
+              out)))))
+
+    (fn read_all
+      (doc "Send one request to Hyprland and return its whole reply (empty on failure).")
+      ((sock String) (cmd String)) (returns String) (effects Std.Net.Unix.Service) (errors)
+      (if (== sock "")
+        ""
+        (match (Std.Net.Unix.Service.connect_raw sock)
+          ((error (:io _m)) "")
+          (st
+            (do
+              (let (mut tries) 0)
+              (let (mut sent) false)
+              (while (&& (Std.Bool.not sent) (< tries 200000))
+                (do
+                  (match (Std.Net.Unix.Service.try_write_raw st (Std.String.to_bytes cmd))
+                    ((error :would_block) ())
+                    ((error (:io _e)) (set tries 200000))
+                    (n (set sent (> n 0))))
+                  (set tries (+ tries 1))))
+              (let parts (Std.Array.Buf.new))
+              (let (mut done) (Std.Bool.not sent))
+              (set tries 0)
+              (while (&& (Std.Bool.not done) (< tries 2000000))
+                (do
+                  (match (Std.Net.Unix.Service.try_read_raw st 65536)
+                    ((error :would_block) ())
+                    ((error (:io _e)) (set done true))
+                    (b
+                      (if (== (Std.Bytes.len b) 0)
+                        (set done true)
+                        (Std.Array.Buf.push
+                          parts
+                          (match (Std.Bytes.to_utf8 b)
+                            ((Std.Option.Some s) s)
+                            (_ ""))))))
+                  (set tries (+ tries 1))))
+              (Std.Net.Unix.Service.close_stream_raw st)
+              (Std.String.join (Std.Array.Buf.freeze parts) (~sep "")))))))
+
+    (fn binds
+      (doc "Real key bindings for the hotkey deck, read from Hyprland: alternating key label and description. Empty when Hyprland is not reachable.")
+      ((sock String)) (returns (Std.Array String)) (effects Std.Net.Unix.Service) (errors)
+      (do
+        (let seen (Std.Array.Buf.new))
+        (let (mut md) "")
+        (let (mut ky) "")
+        (let (mut ds) "")
+        (for (raw (Std.String.lines (read_all sock "binds")))
+          (do
+            (let l (Std.String.trim raw))
+            (if (Std.String.starts_with l (~prefix "modmask: "))
+              (set md (Std.String.trim_prefix l (~prefix "modmask: ")))
+              ())
+            (if (Std.String.starts_with l (~prefix "key: "))
+              (set ky (Std.String.trim_prefix l (~prefix "key: ")))
+              ())
+            (if (Std.String.starts_with l (~prefix "description: "))
+              (set ds (Std.String.trim_prefix l (~prefix "description: ")))
+              ())
+            (if (== l "bind") (do (set md "") (set ky "") (set ds "")) ())
+            (if (&& (Std.String.starts_with l (~prefix "dispatcher:")) (Std.Bool.not (== ds "")))
+              (Std.Array.Buf.push seen (Std.String.join [md " " ky "\t" ds] (~sep "")))
+              ())))
+        (let all (Std.Array.Buf.freeze seen))
+        (let out (Std.Array.Buf.new))
+        (for (w
+            [
+              ["64 RETURN" "SUPER + RETURN"]
+              ["72 SPACE" "SUPER + ALT + SPACE"]
+              ["64 SPACE" "SUPER + SPACE"]
+              ["64 ESCAPE" "SUPER + ESC"]
+              ["64 F" "SUPER + F"]
+              ["64 T" "SUPER + T"]
+              ["64 W" "SUPER + W"]
+              ["64 K" "SUPER + K"]
+            ])
+          (do
+            (let pre (Std.String.join [(Std.Array.at w 0) "\t"] (~sep "")))
+            (let (mut hit) "")
+            (for (e all)
+              (if (&& (== hit "") (Std.String.starts_with e (~prefix pre)))
+                (set hit (Std.String.trim_prefix e (~prefix pre)))
+                ()))
+            (if (== hit "")
+              ()
+              (do (Std.Array.Buf.push out (Std.Array.at w 1)) (Std.Array.Buf.push out hit)))))
+        (Std.Array.Buf.freeze out))))
 
   (module KamiD
     (doc "kami: the small state daemon behind the book. It owns Kami.State, persists it to $XDG_RUNTIME_DIR/kami/state.ship (tmpfs), applies live changes to Hyprland over its IPC socket, and answers on $XDG_RUNTIME_DIR/kami/kami.sock: `get`, `put` + encoded state, `status`. Runs as the systemd user service kami.service.")
@@ -3788,7 +3990,7 @@
       (Std.String.join [(Sys.env "XDG_RUNTIME_DIR" "/tmp") "/kami"] (~sep "")))
 
     (fn apply
-      (doc "Apply the saved book settings: diff state.ship against applied.ship (what kami last actioned), send only the changes to Hyprland, record them, exit. Started by systemd's kami.path when the book saves.")
+      (doc "Apply the saved book settings unless the book has switched kami off: diff state.ship against applied.ship (what kami last actioned), send only the changes to Hyprland, record them, exit. Started by systemd's kami.path when the book saves.")
       ()
       (returns Std.Exit)
       (effects
@@ -3807,22 +4009,29 @@
             (let now (Kami.decode saved))
             (let rec (Sys.read_text (Std.String.join [d "/applied.ship"] (~sep ""))))
             (let was (if (== rec "") Kami.initial (Kami.decode rec)))
-            (if (== (Kami.encode was) (Kami.encode now))
-              (do (Std.Console.Service.print "kami: settings unchanged") Std.Exit.Success)
+            (if (Std.Bool.not (.kami now))
               (do
-                (Hypr.sync (Sys.hypr_socket) was now)
-                (match (Std.Files.Write.Service.write_bytes
-                    (Std.String.join [d "/applied.ship"] (~sep ""))
-                    (Std.String.to_bytes (Kami.encode now)))
-                  ((error :fs.not_found) ())
-                  ((error :fs.permission_denied) ())
-                  ((error :fs.is_directory) ())
-                  ((error :fs.not_directory) ())
-                  ((error :fs.escapes_root) ())
-                  ((error (:fs.io _m)) ())
-                  (_ ()))
-                (Std.Console.Service.print "kami: applied saved settings")
-                Std.Exit.Success))))))
+                (Std.Console.Service.print
+                  "kami: switched off in the book; saved settings not applied")
+                Std.Exit.Success)
+              (if (==
+                  (Kami.encode (with was .kami true .events 0))
+                  (Kami.encode (with now .kami true .events 0)))
+                (do (Std.Console.Service.print "kami: settings unchanged") Std.Exit.Success)
+                (do
+                  (Hypr.sync (Sys.hypr_socket) was now)
+                  (match (Std.Files.Write.Service.write_bytes
+                      (Std.String.join [d "/applied.ship"] (~sep ""))
+                      (Std.String.to_bytes (Kami.encode now)))
+                    ((error :fs.not_found) ())
+                    ((error :fs.permission_denied) ())
+                    ((error :fs.is_directory) ())
+                    ((error :fs.not_directory) ())
+                    ((error :fs.escapes_root) ())
+                    ((error (:fs.io _m)) ())
+                    (_ ()))
+                  (Std.Console.Service.print "kami: applied saved settings")
+                  Std.Exit.Success)))))))
 
     (fn status
       (doc "What kami last applied, from applied.ship.")

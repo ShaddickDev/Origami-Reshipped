@@ -50,7 +50,7 @@ cd ~/Work/Origami
 | `Home` / `End` | Cover / colophon |
 | `Esc` | Close the cover, then quit · `q` quits |
 
-`./bin/origami --shot DIR` renders the test poses in `docs/shots/` offscreen.
+`./bin/origami --shot DIR` renders the test poses in `docs/shots/` offscreen, and writes `DIR/audit.txt`. The audit clicks every control on every spread through the real 3D path (it projects each control's centre to the screen, then ray-casts the click back) and checks that the right thing happens. The latest run passed all 91 controls.
 That includes a scripted 3D click on "Try" for Aizome on p. 05.
 
 ## On the desktop, not in a window
@@ -101,6 +101,10 @@ systemctl --user disable --now kami.path   # stop applying; the book still saves
 ```
 
 The units are `systemd/kami.path` and `systemd/kami.service`. `install.sh` copies them into `~/.config/systemd/user/`, and the service runs `~/.local/bin/kami`. The service runs sandboxed: the filesystem is read-only except kami's own runtime directory, there are no new privileges, and it is capped at `MemoryMax=32M`.
+
+### Turning kami off
+
+Every right-hand page has a **KAMI** switch in its footer, and the kami card on p. 11 has another. With it off, the book still saves your settings, but kami doesn't touch the desktop: it starts, sees the switch is off, and exits. When you switch it back on, kami applies everything that changed while it was off.
 
 ### What kami actions
 
