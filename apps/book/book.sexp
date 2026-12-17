@@ -482,7 +482,7 @@
 
     (let scene
       (doc "Book scene (kind 6 is the book's own vermilion ink cursor): two-sided paper with UV-locked front/back textures, leather, page edges, no desk: a premultiplied shadow cast onto the desktop behind, offset and blurred so the book reads as lifted off it.")
-      "struct U { r0: vec4<f32>, r1: vec4<f32>, r2: vec4<f32>, r3: vec4<f32>, light: vec4<f32>, leather: vec4<f32>, paper: vec4<f32>, desk: vec4<f32>, edge: vec4<f32>, book: vec4<f32> };\n@group(0) @binding(0) var<uniform> u: U;\n@group(0) @binding(1) var tfront: texture_2d<f32>;\n@group(0) @binding(2) var tback: texture_2d<f32>;\n@group(0) @binding(3) var samp: sampler;\nstruct VIn { @location(0) p: vec3<f32>, @location(1) n: vec3<f32>, @location(2) uv: vec2<f32>, @location(3) k: f32 };\nstruct VOut { @builtin(position) pos: vec4<f32>, @location(0) wp: vec3<f32>, @location(1) n: vec3<f32>, @location(2) uv: vec2<f32>, @location(3) k: f32 };\nstruct FIn { @builtin(position) pos: vec4<f32>, @builtin(front_facing) ff: bool, @location(0) wp: vec3<f32>, @location(1) n: vec3<f32>, @location(2) uv: vec2<f32>, @location(3) k: f32 };\nfn hash2(p: vec2<f32>) -> f32 { return fract(sin(dot(p, vec2<f32>(127.1, 311.7))) * 43758.5453); }\nfn vnoise(p: vec2<f32>) -> f32 {\n  let i = floor(p); let f = fract(p); let w = f * f * (vec2<f32>(3.0, 3.0) - 2.0 * f);\n  return mix(mix(hash2(i), hash2(i + vec2<f32>(1.0, 0.0)), w.x), mix(hash2(i + vec2<f32>(0.0, 1.0)), hash2(i + vec2<f32>(1.0, 1.0)), w.x), w.y);\n}\nfn sd_tri(p: vec2<f32>, p0: vec2<f32>, p1: vec2<f32>, p2: vec2<f32>) -> f32 {\n  let e0 = p1 - p0; let e1 = p2 - p1; let e2 = p0 - p2;\n  let v0 = p - p0; let v1 = p - p1; let v2 = p - p2;\n  let pq0 = v0 - e0 * clamp(dot(v0, e0) / dot(e0, e0), 0.0, 1.0);\n  let pq1 = v1 - e1 * clamp(dot(v1, e1) / dot(e1, e1), 0.0, 1.0);\n  let pq2 = v2 - e2 * clamp(dot(v2, e2) / dot(e2, e2), 0.0, 1.0);\n  let s = sign(e0.x * e2.y - e0.y * e2.x);\n  let d = min(min(vec2<f32>(dot(pq0, pq0), s * (v0.x * e0.y - v0.y * e0.x)), vec2<f32>(dot(pq1, pq1), s * (v1.x * e1.y - v1.y * e1.x))), vec2<f32>(dot(pq2, pq2), s * (v2.x * e2.y - v2.y * e2.x)));\n  return -sqrt(d.x) * sign(d.y);\n}\nfn tap4(t: texture_2d<f32>, uv: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>) -> vec4<f32> {\n  return 0.25 * (textureSample(t, samp, uv - 0.125 * dx - 0.375 * dy) + textureSample(t, samp, uv + 0.375 * dx - 0.125 * dy) + textureSample(t, samp, uv + 0.125 * dx + 0.375 * dy) + textureSample(t, samp, uv - 0.375 * dx + 0.125 * dy));\n}\n@vertex fn vs_main(v: VIn) -> VOut {\n  var o: VOut;\n  let p = vec4<f32>(v.p, 1.0);\n  o.pos = vec4<f32>(dot(u.r0, p), dot(u.r1, p), dot(u.r2, p), dot(u.r3, p));\n  o.wp = v.p; o.n = v.n; o.uv = v.uv; o.k = v.k;\n  return o;\n}\n@fragment fn fs_main(i: FIn) -> @location(0) vec4<f32> {\n  let dx = dpdx(i.uv); let dy = dpdy(i.uv);\n  let fa = tap4(tfront, i.uv, dx, dy);\n  let fb = tap4(tback, vec2<f32>(1.0 - i.uv.x, i.uv.y), vec2<f32>(-dx.x, dx.y), vec2<f32>(-dy.x, dy.y));\n  let fc = tap4(tback, i.uv, dx, dy);\n  if (i.k > 5.5 && i.k < 6.5) {\n    let q = vec2<f32>(i.uv.x * 0.8, i.uv.y);\n    let d = sd_tri(q, vec2<f32>(0.04, 0.04), vec2<f32>(0.04, 0.9), vec2<f32>(0.64, 0.64));\n    if (d > 0.06) { discard; }\n    var col = vec3<f32>(0.62, 0.05, 0.02);\n    if (d > -0.02) { col = u.paper.rgb; }\n    if (d > 0.035) { col = vec3<f32>(0.04, 0.03, 0.03); }\n    return vec4<f32>(col, 1.0);\n  }\n  var n = normalize(i.n);\n  let up_side = !i.ff;\n  if (!up_side) { n = -n; }\n  let l = normalize(u.light.xyz);\n  let dif = max(dot(n, l), 0.0);\n  var base = vec3<f32>(1.0, 0.0, 1.0);\n  var spec = 0.0;\n  var amb = 0.46;\n  var kd = 0.68;\n  if (i.k < 0.5) {\n    if (up_side) { base = fa.rgb; } else { base = fb.rgb; }\n    amb = 0.84; kd = 0.2;\n  } else if (i.k < 1.5) {\n    let q = i.wp.xz * 90.0;\n    base = u.leather.rgb * (0.8 + 0.3 * vnoise(q) + 0.1 * hash2(q));\n    let h = normalize(l + normalize(vec3<f32>(0.0, 3.0, 2.5) - i.wp));\n    spec = pow(max(dot(n, h), 0.0), 24.0) * 0.18;\n  } else if (i.k < 2.5) {\n    let s = fract(i.wp.y * 700.0 + vnoise(i.wp.xz * 40.0) * 0.6);\n    base = u.edge.rgb * (0.86 + 0.14 * smoothstep(0.2, 0.8, s));\n  } else if (i.k < 3.5) {\n    let dx = max(max(u.book.x - i.wp.x, i.wp.x - u.book.y), 0.0);\n    let dz = max(max(u.book.z - i.wp.z, i.wp.z - u.book.w), 0.0);\n    let contact = 0.30 * exp(-sqrt(dx * dx + dz * dz) * 30.0);\n    let q = i.wp.xz - vec2<f32>(0.05, 0.11);\n    let ex = max(max(u.book.x + 0.03 - q.x, q.x - u.book.y + 0.03), 0.0);\n    let ez = max(max(u.book.z + 0.03 - q.y, q.y - u.book.w + 0.03), 0.0);\n    let e = sqrt(ex * ex + ez * ez);\n    let lifted = 0.55 * exp(-e * 7.5);\n    let sh = 1.0 - (1.0 - contact) * (1.0 - lifted) + (hash2(i.pos.xy) - 0.5) / 255.0;\n    if (sh < 0.006) { discard; }\n    return vec4<f32>(0.0, 0.0, 0.0, sh);\n  } else if (i.k > 6.5) {\n    base = vec3<f32>(0.6, 0.07, 0.04) * (0.86 + 0.14 * sin(i.uv.x * 60.0 + i.wp.z * 30.0));\n    let hs = normalize(l + normalize(vec3<f32>(0.0, 3.0, 2.5) - i.wp));\n    spec = pow(max(dot(n, hs), 0.0), 18.0) * 0.3;\n    amb = 0.55;\n  } else if (i.k < 4.5) {\n    base = fa.rgb; amb = 0.84; kd = 0.2;\n  } else {\n    base = fc.rgb; amb = 0.84; kd = 0.2;\n  }\n  var gutter = 1.0;\n  if (i.k < 0.5 || (i.k > 3.5 && i.k < 4.5)) { gutter = 1.0 - 0.3 * exp(-abs(i.wp.x) * 26.0); }\n  let lit = base * (amb + kd * dif) * gutter + vec3<f32>(spec, spec, spec);\n  return vec4<f32>(lit, 1.0);\n}"))
+      "struct U { r0: vec4<f32>, r1: vec4<f32>, r2: vec4<f32>, r3: vec4<f32>, light: vec4<f32>, leather: vec4<f32>, paper: vec4<f32>, desk: vec4<f32>, edge: vec4<f32>, book: vec4<f32> };\n@group(0) @binding(0) var<uniform> u: U;\n@group(0) @binding(1) var tfront: texture_2d<f32>;\n@group(0) @binding(2) var tback: texture_2d<f32>;\n@group(0) @binding(3) var samp: sampler;\nstruct VIn { @location(0) p: vec3<f32>, @location(1) n: vec3<f32>, @location(2) uv: vec2<f32>, @location(3) k: f32 };\nstruct VOut { @builtin(position) pos: vec4<f32>, @location(0) wp: vec3<f32>, @location(1) n: vec3<f32>, @location(2) uv: vec2<f32>, @location(3) k: f32 };\nstruct FIn { @builtin(position) pos: vec4<f32>, @builtin(front_facing) ff: bool, @location(0) wp: vec3<f32>, @location(1) n: vec3<f32>, @location(2) uv: vec2<f32>, @location(3) k: f32 };\nfn hash2(p: vec2<f32>) -> f32 { return fract(sin(dot(p, vec2<f32>(127.1, 311.7))) * 43758.5453); }\nfn vnoise(p: vec2<f32>) -> f32 {\n  let i = floor(p); let f = fract(p); let w = f * f * (vec2<f32>(3.0, 3.0) - 2.0 * f);\n  return mix(mix(hash2(i), hash2(i + vec2<f32>(1.0, 0.0)), w.x), mix(hash2(i + vec2<f32>(0.0, 1.0)), hash2(i + vec2<f32>(1.0, 1.0)), w.x), w.y);\n}\nfn sd_tri(p: vec2<f32>, p0: vec2<f32>, p1: vec2<f32>, p2: vec2<f32>) -> f32 {\n  let e0 = p1 - p0; let e1 = p2 - p1; let e2 = p0 - p2;\n  let v0 = p - p0; let v1 = p - p1; let v2 = p - p2;\n  let pq0 = v0 - e0 * clamp(dot(v0, e0) / dot(e0, e0), 0.0, 1.0);\n  let pq1 = v1 - e1 * clamp(dot(v1, e1) / dot(e1, e1), 0.0, 1.0);\n  let pq2 = v2 - e2 * clamp(dot(v2, e2) / dot(e2, e2), 0.0, 1.0);\n  let s = sign(e0.x * e2.y - e0.y * e2.x);\n  let d = min(min(vec2<f32>(dot(pq0, pq0), s * (v0.x * e0.y - v0.y * e0.x)), vec2<f32>(dot(pq1, pq1), s * (v1.x * e1.y - v1.y * e1.x))), vec2<f32>(dot(pq2, pq2), s * (v2.x * e2.y - v2.y * e2.x)));\n  return -sqrt(d.x) * sign(d.y);\n}\nfn tap4(t: texture_2d<f32>, uv: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>) -> vec4<f32> {\n  return 0.25 * (textureSample(t, samp, uv - 0.125 * dx - 0.375 * dy) + textureSample(t, samp, uv + 0.375 * dx - 0.125 * dy) + textureSample(t, samp, uv + 0.125 * dx + 0.375 * dy) + textureSample(t, samp, uv - 0.375 * dx + 0.125 * dy));\n}\n@vertex fn vs_main(v: VIn) -> VOut {\n  var o: VOut;\n  let p = vec4<f32>(v.p, 1.0);\n  o.pos = vec4<f32>(dot(u.r0, p), dot(u.r1, p), dot(u.r2, p), dot(u.r3, p));\n  o.wp = v.p; o.n = v.n; o.uv = v.uv; o.k = v.k;\n  return o;\n}\n@fragment fn fs_main(i: FIn) -> @location(0) vec4<f32> {\n  let dx = dpdx(i.uv); let dy = dpdy(i.uv);\n  let fa = tap4(tfront, i.uv, dx, dy);\n  let fb = tap4(tback, vec2<f32>(1.0 - i.uv.x, i.uv.y), vec2<f32>(-dx.x, dx.y), vec2<f32>(-dy.x, dy.y));\n  let fc = tap4(tback, i.uv, dx, dy);\n  if (i.k > 5.5 && i.k < 6.5) {\n    let q = vec2<f32>(i.uv.x * 0.8, i.uv.y);\n    let d = sd_tri(q, vec2<f32>(0.04, 0.04), vec2<f32>(0.04, 0.9), vec2<f32>(0.64, 0.64));\n    if (d > 0.06) { discard; }\n    var col = vec3<f32>(0.62, 0.05, 0.02);\n    if (d > -0.02) { col = u.paper.rgb; }\n    if (d > 0.035) { col = vec3<f32>(0.04, 0.03, 0.03); }\n    return vec4<f32>(col, 1.0);\n  }\n  var n = normalize(i.n);\n  let up_side = !i.ff;\n  if (!up_side) { n = -n; }\n  let l = normalize(u.light.xyz);\n  let dif = max(dot(n, l), 0.0);\n  var base = vec3<f32>(1.0, 0.0, 1.0);\n  var spec = 0.0;\n  var amb = 0.46;\n  var kd = 0.68;\n  if (i.k < 0.5) {\n    if (up_side) { base = fa.rgb; } else { base = fb.rgb; }\n    amb = 0.84; kd = 0.2;\n  } else if (i.k < 1.5) {\n    let q = i.wp.xz * 90.0;\n    base = u.leather.rgb * (0.8 + 0.3 * vnoise(q) + 0.1 * hash2(q));\n    let h = normalize(l + normalize(vec3<f32>(0.0, 3.0, 2.5) - i.wp));\n    spec = pow(max(dot(n, h), 0.0), 24.0) * 0.18;\n  } else if (i.k < 2.5) {\n    let s = fract(i.wp.y * 700.0 + vnoise(i.wp.xz * 40.0) * 0.6);\n    base = u.edge.rgb * (0.86 + 0.14 * smoothstep(0.2, 0.8, s));\n  } else if (i.k < 3.5) {\n    let dx = max(max(u.book.x - i.wp.x, i.wp.x - u.book.y), 0.0);\n    let dz = max(max(u.book.z - i.wp.z, i.wp.z - u.book.w), 0.0);\n    let contact = 0.30 * exp(-sqrt(dx * dx + dz * dz) * 30.0);\n    let q = i.wp.xz - vec2<f32>(0.05, 0.11);\n    let ex = max(max(u.book.x + 0.03 - q.x, q.x - u.book.y + 0.03), 0.0);\n    let ez = max(max(u.book.z + 0.03 - q.y, q.y - u.book.w + 0.03), 0.0);\n    let e = sqrt(ex * ex + ez * ez);\n    let lifted = 0.55 * exp(-e * 7.5);\n    let sh = 1.0 - (1.0 - contact) * (1.0 - lifted) + (hash2(i.pos.xy) - 0.5) / 255.0;\n    if (sh < 0.006) { discard; }\n    return vec4<f32>(0.0, 0.0, 0.0, sh);\n  } else if (i.k > 6.5) {\n    base = vec3<f32>(0.6, 0.07, 0.04) * (0.86 + 0.14 * sin(i.uv.x * 60.0 + i.wp.z * 30.0));\n    let hs = normalize(l + normalize(vec3<f32>(0.0, 3.0, 2.5) - i.wp));\n    spec = pow(max(dot(n, hs), 0.0), 18.0) * 0.3;\n    amb = 0.55;\n  } else if (i.k < 4.5) {\n    base = fa.rgb; amb = 0.84; kd = 0.2;\n  } else {\n    base = fc.rgb; amb = 0.84; kd = 0.2;\n  }\n  var gutter = 1.0;\n  if (i.k < 0.5 || (i.k > 1.5 && i.k < 2.5) || (i.k > 3.5 && i.k < 5.5)) { let gx = abs(i.wp.x); gutter = 1.0 - 0.42 * exp(-gx * 15.0) - 0.18 * exp(-gx * 60.0) + 0.035 * exp(-pow((gx - 0.11) / 0.05, 2.0)); }\n  let lit = base * (amb + kd * dif) * gutter + vec3<f32>(spec, spec, spec);\n  return vec4<f32>(lit, 1.0);\n}"))
 
   (module Theme
     (doc "The four Origami paper stocks: leather, paper, card, two fountain-pen inks and the sticky-note colours.")
@@ -2819,13 +2819,7 @@
         (let hr (* (Std.Float.from_int (.right lay)) lt))
         (let hl (* (Std.Float.from_int (.left lay)) lt))
         (if (> (.right lay) 0) (ribbon base (+ bt hr) hr z0 z1) ())
-        (if (&& (> (.cover_a lay) (* 0.5 pi)) (&& (> (.right lay) 0) (> (.left lay) 0)))
-          (do
-            (let hb (+ bt (- (if (> hr hl) hr hl) 0.03)))
-            (let ht (if (< hb (+ bt 0.006)) (+ bt 0.006) hb))
-            (Geo.box_sides base -0.016 bt (- z0 0.007) 0.016 ht (+ z0 0.004) 7.0 true)
-            (Geo.box_sides base -0.016 bt (- z1 0.004) 0.016 ht (+ z1 0.007) 7.0 true))
-          ())
+        ()
         (spine
           base
           (/ (.cover_a lay) pi)
@@ -2957,13 +2951,13 @@
       (doc "How far a resting page sinks into the gutter at distance x from the spine, for a stack of height h: the paper curls down into the binding over the first fifth of the page, like a real open book. A thin stack dips less, so a page never sinks into the board.")
       ((x Std.Float) (h Std.Float)) (returns Std.Float) (effects) (errors)
       (do
-        (let g 0.13)
+        (let g 0.1)
         (let s (/ (Std.Float.abs x) g))
-        (let depth (* 0.024 (if (< (+ h 0.012) 0.024) (/ (+ h 0.012) 0.024) 1.0)))
+        (let depth 0.008)
         (if (>= s 1.0) 0.0 (* depth (* (- 1.0 s) (- 1.0 s))))))
 
     (fn page_block
-      (doc "A resting stack of pages on one side of the spine: a top face that curls down into the gutter (UV-locked, kind 4), and head, tail and fore-edge faces that follow that curve (kind 2, the striped page edges). side is 1.0 for the right-hand stack, -1.0 for the left.")
+      (doc "A resting stack of pages on one side of the spine: a top face that curls down into the gutter (UV-locked, kind 4), and head, tail and fore-edge faces that follow that curve, plus the gutter face where it meets the binding (kind 2, the striped page edges). side is 1.0 for the right-hand stack, -1.0 for the left.")
       ((bf Std.Bytes.Buf)
         (side Std.Float)
         (y0 Std.Float)
@@ -2975,7 +2969,7 @@
       (returns Unit) (effects) (errors)
       (do
         (let n 24)
-        (let x_in 0.006)
+        (let x_in 0.0015)
         (let (mut i) 0)
         (while (< i n)
           (do
@@ -3094,6 +3088,33 @@
             0.0
             1.0
             1.0
+            2.0))
+        (let yg (- y1 (sag x_in (- y1 y0))))
+        (let xg (* side x_in))
+        (if (> side 0.0)
+          (Geo.quad
+            bf
+            (Geo.v xg yg z0)
+            (Geo.v xg yg z1)
+            (Geo.v xg y0 z1)
+            (Geo.v xg y0 z0)
+            (Geo.v -1.0 0.0 0.0)
+            0.0
+            0.0
+            1.0
+            1.0
+            2.0)
+          (Geo.quad
+            bf
+            (Geo.v xg yg z1)
+            (Geo.v xg yg z0)
+            (Geo.v xg y0 z0)
+            (Geo.v xg y0 z1)
+            (Geo.v 1.0 0.0 0.0)
+            0.0
+            0.0
+            1.0
+            1.0
             2.0))))
 
     (fn spine
@@ -3103,7 +3124,7 @@
       (do
         (let r (* 0.5 thick))
         (let shut (- 1.0 open))
-        (let bulge (* r (* 0.9 (* shut (* shut shut)))))
+        (let bulge (* r (* 0.5 (* shut (* shut shut)))))
         (if (< bulge 0.002)
           ()
           (do

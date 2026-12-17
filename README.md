@@ -158,9 +158,12 @@ Hyprland changes stay in RAM; `hyprctl reload` puts your config values back.
   Shaders are WGSL strings held in Ship (`Shaders.page`, `Shaders.scene`).
 - **One shared 3D space.** The spine sits on the z axis at x = 0. The cover is a rigid board
   rotating on the hinge axis. Page blocks have real thickness that moves leaf by leaf.
-- **A bound book.** Resting pages curl down into the gutter (`BinderHinge3D.sag`), and their
-  head, tail and fore-edges follow the curl. The book has a rounded leather spine that flattens
-  as the cover opens, red headbands, a satin ribbon bookmark and a deeper gutter shadow.
+- **A bound book.** Seen from above, the hinge comes mostly from shading:
+  - A soft gutter valley falls on the pages, the endpapers and the page edges, with a faint highlight on each page's shoulder.
+  - The pages dip only slightly into the binding (`BinderHinge3D.sag`).
+  - The two page blocks meet at the spine, each with a page-edge face toward the gutter.
+  - The leather spine is rounded and flattens as the cover opens.
+  - A satin ribbon hangs from the tail.
   Clicks and slider drags ray-cast onto the curled surface (`Book.curl_hit`).
 - **10-strip paper turn** (`BinderHinge3D.solve_real_paper_turn`). The strips are chained
   from the spine, and the fore-edge leads, so the sheet curls. UVs are locked per strip, so
