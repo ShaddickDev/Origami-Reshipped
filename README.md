@@ -52,7 +52,7 @@ cd ~/Work/Origami
 | `Home` / `End` | Cover / colophon |
 | `Esc` | Close the cover, then quit · `q` quits |
 
-`./bin/origami --shot DIR` renders the test poses in `docs/shots/` offscreen, and writes `DIR/audit.txt`. The audit clicks every control on every spread through the real 3D path (it projects each control's centre to the screen, then ray-casts the click back) and checks that the right thing happens. The latest run passed all 102 controls.
+`./bin/origami --shot DIR` renders the test poses in `docs/shots/` offscreen, and writes `DIR/audit.txt`. The audit clicks every control on every spread through the real 3D path (it projects each control's centre to the screen, then ray-casts the click back) and checks that the right thing happens, including the closed cover and every chapter tab. The latest run passed all 148 controls.
 That includes a scripted 3D click on "Try" for Aizome on p. 05.
 
 ## On the desktop, not in a window
@@ -169,7 +169,9 @@ Hyprland changes stay in RAM; `hyprctl reload` puts your config values back.
   - The pages dip only slightly into the binding (`BinderHinge3D.sag`).
   - The two page blocks meet at the spine, each with a page-edge face toward the gutter.
   - The leather spine is rounded and flattens as the cover opens. It wears the gold bands and the "O · VOL. I" label, so the front board shows only the cover;.
-  - A satin ribbon hangs from the tail.
+  - The boards overhang the pages by only a thin square, as on a real hardcover.
+  - Every sheet shows at the fore-edge: each leaf of a resting stack reaches a little past the one above it (`BinderHinge3D.fan`).
+  - **Chapter tabs.** Each chapter has a coloured tab, numbered I–VI, on its own leaf. The tab moves to the left stack once you pass it. Click a tab to turn straight to that chapter (`Book.tab_hit`).
   Clicks and slider drags ray-cast onto the curled surface (`Book.curl_hit`).
 - **10-strip paper turn** (`BinderHinge3D.solve_real_paper_turn`). The strips are chained
   from the spine, and the fore-edge leads, so the sheet curls. UVs are locked per strip, so
