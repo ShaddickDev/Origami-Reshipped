@@ -6,6 +6,7 @@ rendered with Ship's own Vulkan runtime (`Std.Gpu` + `Std.Window`, through Wayla
 ![closed](docs/shots/01-closed.png)
 ![turning](docs/shots/04-turn-early.png)
 ![display matrix](docs/shots/17-display-matrix.png)
+![every spread on the Sumi stock](docs/shots/18-all-spreads-sumi.png)
 
 ## Install it as an app
 

@@ -872,7 +872,8 @@
         (.time Std.Float)
         (.mons (Std.Array Disp.Mon))
         (.dfit String)
-        (.dleft Int)))
+        (.dleft Int)
+        (.bat String)))
 
     (let serif (doc "Body face.") 0)
     (let ital (doc "Display italic face, the pen hand.") 1)
@@ -1163,7 +1164,7 @@
       (returns Unit) (effects) (errors)
       (do
         (let p (.pal c))
-        (let _l (txt c mono x (+ y 16.0) 18.0 (on_note c) label))
+        (let _l (txt c mono x (+ y 16.0) 18.0 (.ink p) label))
         (let _v
           (Paint.text_right
             (.cv c)
@@ -1172,11 +1173,11 @@
             (+ x w)
             (+ y 16.0)
             18.0
-            (Paint.rgb 28 58 138)
+            (.blue p)
             (Std.String.join [(ifs v) unit] (~sep ""))))
         (let f (/ (Std.Float.from_int (- v lo)) (Std.Float.from_int (if (> hi lo) (- hi lo) 1))))
         (let ty (+ y 36.0))
-        (Paint.rect (.cv c) x (- ty 3.0) w 6.0 (Paint.alpha (on_note c) 0.16))
+        (Paint.rect (.cv c) x (- ty 3.0) w 6.0 (Paint.alpha (.ink p) 0.16))
         (Paint.rect (.cv c) x (- ty 3.0) (* w f) 6.0 (.red p))
         (let kx (+ x (* w f)))
         (Paint.rect (.cv c) (- kx 11.0) (- ty 11.0) 22.0 22.0 (.red p))
@@ -1227,7 +1228,12 @@
             (if on (.red p) (Paint.alpha (.ink p) 0.6))
             (if on "ON" "OFF")))
         (hit c (- x 4.0) (- y 4.0) (+ (- e2 x) 8.0) (+ th 8.0) action)
-        e2)))
+        e2))
+
+    (fn on_paper
+      (doc "The context for drawing on a sticky note: the light Washi palette, so a note reads the same, dark ink on bright paper, on every stock.")
+      ((c Ctx)) (returns Ctx) (effects) (errors)
+      (with c .pal (Theme.stock 0))))
 
   (module Pages
     (doc "What is printed on every page. Texture slots: 0 cover, 1 front endpaper, 2 contents, 3..14 pp. 01-12, 15 back endpaper.")
@@ -1838,10 +1844,11 @@
         (Ui.toggle c x y3 "Focus follows mouse" (.ffm st) 1900)
         (Ui.note c x (+ y3 52.0) "SUPER + drag: move · SUPER + right-drag: resize")
         (let sy 600.0)
-        (Ui.sticky c m sy 680.0 236.0 (.mint p) "STICKY 03 · GAPS & CORNERS" "LIVE · KAMI")
-        (Ui.slider c x (+ sy 50.0) 646.0 "Outer gap" (.gaps_out st) 0 40 " px" 5101)
-        (Ui.slider c x (+ sy 108.0) 646.0 "Inner gap" (.gaps_in st) 0 20 " px" 5102)
-        (Ui.slider c x (+ sy 166.0) 646.0 "Corner radius" (.radius st) 0 24 " px" 5103)
+        (let n (Ui.on_paper c))
+        (Ui.sticky n m sy 680.0 236.0 (.mint (.pal n)) "STICKY 03 · GAPS & CORNERS" "LIVE · KAMI")
+        (Ui.slider n x (+ sy 50.0) 646.0 "Outer gap" (.gaps_out st) 0 40 " px" 5101)
+        (Ui.slider n x (+ sy 108.0) 646.0 "Inner gap" (.gaps_in st) 0 20 " px" 5102)
+        (Ui.slider n x (+ sy 166.0) 646.0 "Corner radius" (.radius st) 0 24 " px" 5103)
         (Paint.rrect (.cv c) m 856.0 680.0 84.0 10.0 (Paint.alpha (.card p) 0.7))
         (Paint.rframe (.cv c) m 856.0 680.0 84.0 10.0 1.4 (Paint.alpha (.blue p) 0.75))
         (let _n1
@@ -1903,12 +1910,21 @@
         (let x (+ m 16.0))
         (Ui.title c 118.0 "The Bar")
         (let s1 146.0)
-        (Ui.sticky c m s1 680.0 330.0 (.canary p) "STICKY 01 · BAR & ISLAND PROFILES" "tanzaku")
+        (let n (Ui.on_paper c))
+        (Ui.sticky
+          n
+          m
+          s1
+          680.0
+          330.0
+          (.canary (.pal n))
+          "STICKY 01 · BAR & ISLAND PROFILES"
+          "tanzaku")
         (let y1
-          (Ui.pills c x (+ s1 52.0) ["Ruler" "Floating" "Split Pills" "kado Island"] (.bar st) 200))
-        (bar_preview c x y1 646.0)
+          (Ui.pills n x (+ s1 52.0) ["Ruler" "Floating" "Split Pills" "kado Island"] (.bar st) 200))
+        (bar_preview n x y1 646.0)
         (Ui.note
-          c
+          n
           x
           (+ y1 150.0)
           (match (.bar st)
@@ -1917,26 +1933,26 @@
             (2 "tanzaku · split pills · 3 groups")
             (_ "kado · clock-first island")))
         (let s2 500.0)
-        (Ui.sticky c m s2 680.0 436.0 (.sakura p) "STICKY 02 · MODULES & DRAWERS" "kado")
+        (Ui.sticky n m s2 680.0 436.0 (.sakura (.pal n)) "STICKY 02 · MODULES & DRAWERS" "kado")
         (let mods ["Workspaces" "Clock" "Recorder" "CPU" "Network" "Audio" "Battery"])
         (let (mut i) 0)
         (for (nm mods)
           (do
             (Ui.toggle
-              c
+              n
               (+ x (* (Std.Float.from_int (Std.Int.remainder i 2)) 330.0))
               (+ (+ s2 58.0) (* (Std.Float.from_int (/ i 2)) 44.0))
               nm
               (Kami.bit (.modules st) i)
               (+ 300 i))
             (set i (+ i 1))))
-        (Ui.h2 c x (+ s2 258.0) "KADO DRAWERS")
+        (Ui.h2 n x (+ s2 258.0) "KADO DRAWERS")
         (let dr ["Weather drawer" "Calendar drawer" "System drawer"])
         (set i 0)
         (for (nm dr)
           (do
             (Ui.toggle
-              c
+              n
               x
               (+ (+ s2 280.0) (* (Std.Float.from_int i) 44.0))
               nm
@@ -1994,7 +2010,7 @@
             (+ cx (* 0.5 cw))
             (+ cy 104.0)
             28.0
-            (Ui.on_note c)
+            (.ink p)
             (match (.glass st)
               (0 "matte paper")
               (1 "frosted glass")
@@ -2183,7 +2199,7 @@
         ()))
 
     (fn p09
-      (doc "Battery indicator poster styles.")
+      (doc "Battery: the indicator style for the bar, drawn with this machine's real charge, and the battery's state as /sys reports it; a machine on mains power says so.")
       ((c Ui.Ctx)) (returns Unit) (effects) (errors)
       (do
         (let p (.pal c))
@@ -2191,7 +2207,20 @@
         (let m Ui.margin)
         (let x0 (+ m 16.0))
         (Ui.title c 118.0 "Battery")
-        (let y0 (Ui.card c m 146.0 680.0 420.0 "INDICATOR STYLE" "bar · kado"))
+        (let parts (Std.String.split (.bat c) (~on "|")))
+        (let has (Std.Bool.not (== (.bat c) "")))
+        (let cap (if has (Std.Array.at parts 0) "82"))
+        (let status (if (&& has (> (Std.Array.len parts) 1)) (Std.Array.at parts 1) ""))
+        (let frac (/ (Std.Float.from_int (Disp.clampi (Disp.int cap) 0 100)) 100.0))
+        (let y0
+          (Ui.card
+            c
+            m
+            146.0
+            680.0
+            420.0
+            "INDICATOR STYLE"
+            (if has "bar · kado" "preview · sample charge")))
         (let y1 (Ui.pills c x0 y0 ["Minimal" "Washi Card" "Stamp"] (.battery st) 800))
         (let x (+ m 190.0))
         (let y (+ y1 20.0))
@@ -2200,11 +2229,28 @@
             (do
               (Paint.rframe (.cv c) x (+ y 40.0) 280.0 120.0 12.0 3.0 (.ink p))
               (Paint.rrect (.cv c) (+ x 282.0) (+ y 80.0) 14.0 40.0 4.0 (.ink p))
-              (Paint.rrect (.cv c) (+ x 12.0) (+ y 52.0) 210.0 96.0 6.0 (.blue p))))
+              (Paint.rrect (.cv c) (+ x 12.0) (+ y 52.0) (* 256.0 frac) 96.0 6.0 (.blue p))))
           (1
             (do
-              (Ui.sticky c (- x 20.0) y 340.0 230.0 (.sky p) "WASHI" "BAT0")
-              (let _a (Ui.txt c Ui.ital (+ x 14.0) (+ y 170.0) 84.0 (Ui.on_note c) "82%"))
+              (let n (Ui.on_paper c))
+              (Ui.sticky
+                n
+                (- x 20.0)
+                y
+                340.0
+                230.0
+                (.sky (.pal n))
+                "WASHI"
+                (if has "BATTERY" "SAMPLE"))
+              (let _a
+                (Ui.txt
+                  n
+                  Ui.ital
+                  (+ x 14.0)
+                  (+ y 170.0)
+                  84.0
+                  (.ink (.pal n))
+                  (Std.String.join [cap "%"] (~sep ""))))
               ()))
           (_
             (do
@@ -2219,11 +2265,22 @@
                   (+ y 132.0)
                   64.0
                   (.red p)
-                  "82"))
+                  cap))
               ())))
-        (let y2 (Ui.card c m 582.0 680.0 140.0 "BAT0" "discharging"))
-        (Ui.note c x0 (+ y2 8.0) "82% · 5h 12m left · 9.8 W")
-        (Ui.meter c x0 (+ y2 32.0) 646.0 0.82)))
+        (let y2
+          (Ui.card
+            c
+            m
+            582.0
+            680.0
+            140.0
+            (if has "THIS MACHINE" "POWER")
+            (if has (Std.String.ascii_lowercase status) "mains")))
+        (if has
+          (do
+            (Ui.note c x0 (+ y2 8.0) (Std.String.join [cap "% · " status] (~sep "")))
+            (Ui.meter c x0 (+ y2 32.0) 646.0 frac))
+          (Ui.note c x0 (+ y2 8.0) "No battery found: this machine runs on mains."))))
 
     (fn p10
       (doc "Lock screen and motion.")
@@ -2302,7 +2359,7 @@
         (let m Ui.margin)
         (let x (+ m 16.0))
         (Ui.title c 118.0 "Workshop")
-        (let y0 (Ui.card c m 146.0 680.0 116.0 "AI PROMPTER" "soon"))
+        (let y0 (Ui.card c m 146.0 680.0 116.0 "AI PROMPTER" "not built yet"))
         (Paint.rrect (.cv c) x y0 646.0 46.0 8.0 (Paint.alpha (.paper p) 0.85))
         (Paint.rframe (.cv c) x y0 646.0 46.0 8.0 1.4 (.blue p))
         (let _a
@@ -2313,10 +2370,10 @@
             (+ y0 30.0)
             15.0
             (Paint.alpha (.blue p) 0.7)
-            "Ask about your Ship-Lang desktop…"))
-        (let y1 (Ui.card c m 278.0 680.0 116.0 "SNIPPETS" "ship edit"))
-        (Ui.note c x (+ y1 8.0) "(ship edit patch apps/book@live …)")
-        (Ui.note c x (+ y1 36.0) "(Kami.slide state 1 0.35) ; outer gap")
+            "A prompt box for your Ship-Lang desktop, coming later"))
+        (let y1 (Ui.card c m 278.0 680.0 116.0 "KAMI COMMANDS" "terminal"))
+        (Ui.note c x (+ y1 8.0) "kami status  ·  what kami last applied")
+        (Ui.note c x (+ y1 36.0) "kami sync  ·  update from Origami-Reshipped")
         (let y2
           (Ui.card c m 410.0 680.0 300.0 "DETECTED OMARCHY PLUGINS" "~/.config/omarchy/plugins"))
         (let (mut i) 0)
@@ -2343,8 +2400,8 @@
         (let tenths (Std.Float.whole_to_int (Std.Float.floored (* mib 10.0))))
         (let rs
           (cat [(Ui.ifs (/ tenths 10)) "." (Ui.ifs (Std.Int.remainder tenths 10)) " MiB RSS"]))
-        (Ui.note c x (+ y3 8.0) (cat ["this book: " rs " · target 6.4 MiB (daemon)"]))
-        (Ui.note c x (+ y3 36.0) (cat ["state events dispatched: " (Ui.ifs (.events st))]))
+        (Ui.note c x (+ y3 8.0) (cat ["this book uses " rs]))
+        (Ui.note c x (+ y3 36.0) "kami runs only when a setting is saved")
         (let _k (Ui.switch c x (+ y3 66.0) "Apply settings to the desktop" (.kami st) 2600))
         ()))
 
@@ -3263,7 +3320,29 @@
       ((runtime String)) (returns Kami.State) (effects Std.Files.Read.Service) (errors)
       (do
         (let t (read_text (Std.String.join [runtime "/kami/state.ship"] (~sep ""))))
-        (if (== t "") Kami.initial (Kami.decode t)))))
+        (if (== t "") Kami.initial (Kami.decode t))))
+
+    (fn battery
+      (doc "The machine's battery as \"capacity|status\" (\"82|Discharging\"), read from /sys/class/power_supply; empty when there is none.")
+      () (returns String) (effects Std.Files.Read.Service) (errors)
+      (do
+        (let root "/sys/class/power_supply/")
+        (let pick
+          (fn ((n String))
+            (Std.String.trim (read_text (Std.String.join [root n "/capacity"] (~sep ""))))))
+        (let name
+          (if (Std.Bool.not (== (pick "BAT0") ""))
+            "BAT0"
+            (if (Std.Bool.not (== (pick "BAT1") "")) "BAT1" "")))
+        (if (== name "")
+          ""
+          (Std.String.join
+            [
+              (pick name)
+              "|"
+              (Std.String.trim (read_text (Std.String.join [root name "/status"] (~sep ""))))
+            ]
+            (~sep ""))))))
 
   (module Book
     (doc "The open book on the desk: GPU resources, page textures, the frame loop, turning, and picking clicks on the 3D pages.")
@@ -3313,7 +3392,8 @@
         (.dgy Std.Float)
         (.dprev String)
         (.ddead Std.Float)
-        (.dsec Int)))
+        (.dsec Int)
+        (.bat String)))
 
     (type SlotOut
       (doc "A painted page: its render pass, hit regions and vertex buffer.")
@@ -3455,7 +3535,8 @@
           .dgy 0.0
           .dprev ""
           .ddead 0.0
-          .dsec 0)))
+          .dsec 0
+          .bat "")))
 
     (fn tex
       (doc "Page texture for a slot.")
@@ -3481,7 +3562,8 @@
             .time (.time a)
             .mons (.mons a)
             .dfit (if (&& (>= (.drag a) 2700) (<= (.drag a) 2709)) (.dgrab a) (.disp (.st a)))
-            .dleft (if (== (.dprev a) "") 0 (.dsec a))))
+            .dleft (if (== (.dprev a) "") 0 (.dsec a))
+            .bat (.bat a)))
         (Pages.paint c slot)
         (let data (Std.Bytes.Buf.freeze (.buf cv)))
         (let vb
@@ -4133,7 +4215,8 @@
         (let a9 (shot a8 dir "09-colophon" 7 -1 0.0 0))
         (let a10 (click_shot a9 dir "10-click-try-aizome" 4 695.0 640.0))
         (let a11 (click_shot (with a10 .st Kami.initial) dir "11-slider-outer-gap" 2 1060.0 572.0))
-        (let _sp (spreads (with a11 .st Kami.initial) dir))
+        (let _sp (spreads (with a11 .st Kami.initial) dir "s" 0))
+        (let _sd (spreads (with a11 .st Kami.initial) dir "d" 2))
         (let _au (audit (with a11 .st Kami.initial) dir))
         (Std.Gpu.close s)))
 
@@ -4199,7 +4282,8 @@
             .st (Disp.adopt st0 mons0)
             .sent (Disp.adopt st0 mons0)
             .keys keys0
-            .mons mons0))
+            .mons mons0
+            .bat (Sys.battery)))
         (fn ((a Book.A) (_s Std.Gpu.Surface) (ev Std.Window.Event) (_m Std.Time.Mark))
           (match ev
             ((Std.Window.Event.Frame .dt dt .width w .height h ..)
@@ -4271,8 +4355,8 @@
         drawn))
 
     (fn spreads
-      (doc "Render every open spread (t = 1..7) flat, for checking page layouts.")
-      ((a Book.A) (dir String))
+      (doc "Render every open spread (t = 1..7) flat on one paper stock, as TAG1..TAG7, for checking page layouts.")
+      ((a Book.A) (dir String) (tag String) (stock Int))
       (returns Book.A)
       (effects Std.Gpu.Service Std.Files.Read.Service Std.Files.Write.Service Std.Net.Unix.Service)
       (errors (:gpu_error String) :surface_lost)
@@ -4281,7 +4365,8 @@
         (let (mut t) 1)
         (while (< t 8)
           (do
-            (set b (shot b dir (Std.String.join ["s" (Std.Int.to_string t)] (~sep "")) t -1 0.0 0))
+            (set b
+              (shot b dir (Std.String.join [tag (Std.Int.to_string t)] (~sep "")) t -1 0.0 stock))
             (set t (+ t 1))))
         b))
 
