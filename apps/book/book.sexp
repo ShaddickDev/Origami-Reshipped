@@ -3828,7 +3828,7 @@
         (let fit (* (if (< aspect 1.55) (/ 1.55 aspect) 1.0) (if (> w 1700) 0.88 1.0)))
         (let tx (* 0.52 (- 1.0 open)))
         (let target (Geo.v tx 0.0 0.1))
-        (let eye (Geo.v (- tx (* 0.85 (- 1.0 open))) (* 3.3 fit) (+ 0.1 (* 0.55 fit))))
+        (let eye (Geo.v tx (* 3.3 fit) (+ 0.1 (* 0.55 fit))))
         (let cam (Geo.camera eye target 0.62 aspect))
         (let moving (if (>= (.leaf lay) 0) true (if (> open 0.01) (< open 0.99) false)))
         (let _in
@@ -4419,6 +4419,53 @@
         (let (mut b) a)
         (let (mut t) 1)
         (let calm (fn ((s Kami.State)) (Kami.encode (with s .events 0))))
+        (set b (shot b dir "a0" 0 -1 0.0 0))
+        (let ctop
+          (+
+            (+ BinderHinge3D.bt (* (Std.Float.from_int BinderHinge3D.leaves) BinderHinge3D.lt))
+            BinderHinge3D.bt))
+        (let cbz (* 0.5 BinderHinge3D.bh))
+        (for (h (Std.Array.at (.hits b) 0))
+          (do
+            (let cx (+ (.x h) (* 0.5 (.w h))))
+            (let cy (+ (.y h) (* 0.5 (.h h))))
+            (let wx
+              (*
+                BinderHinge3D.bw
+                (/ (- (/ cx Ui.pw) BinderHinge3D.spine_art) (- 1.0 BinderHinge3D.spine_art))))
+            (let wz (- (* BinderHinge3D.bh (/ cy Ui.ph)) cbz))
+            (let s
+              (Geo.project
+                (.cam b)
+                (Geo.v wx ctop wz)
+                (Std.Float.from_int (.w b))
+                (Std.Float.from_int (.h b))))
+            (let after (Book.click b (.x s) (.y s)))
+            (let code (.action h))
+            (let ok
+              (if (== code 1100)
+                (Std.Bool.not (== (.goal after) (.goal b)))
+                (== (calm (.st after)) (calm (.st (Book.act b code))))))
+            (set total (+ total 1))
+            (if ok () (set fails (+ fails 1)))
+            (Std.Array.Buf.push
+              lines
+              (Std.String.join
+                [
+                  (if ok "ok " "FAIL ")
+                  "cover "
+                  (Std.Int.to_string code)
+                  " at page ("
+                  (Std.Int.to_string (Std.Float.whole_to_int (Std.Float.floored cx)))
+                  ","
+                  (Std.Int.to_string (Std.Float.whole_to_int (Std.Float.floored cy)))
+                  ") screen ("
+                  (Std.Int.to_string (Std.Float.whole_to_int (Std.Float.floored (.x s))))
+                  ","
+                  (Std.Int.to_string (Std.Float.whole_to_int (Std.Float.floored (.y s))))
+                  ")\n"
+                ]
+                (~sep "")))))
         (while (< t 8)
           (do
             (set b (shot b dir (Std.String.join ["a" (Std.Int.to_string t)] (~sep "")) t -1 0.0 0))

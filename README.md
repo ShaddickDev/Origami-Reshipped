@@ -68,6 +68,12 @@ lifted off the desktop. Keyboard focus only moves to the book after you click it
 - `ORIGAMI_WINDOW=1 ./bin/origami` opens it as an ordinary frameless window instead
   (the Hyprland rule for `origami` at the end of `~/.config/hypr/hyprland.lua` serves this mode).
 
+To stop Hyprland fading the book in and out (which shows a see-through ghost of the cover over your windows), add this to `~/.config/hypr/hyprland.lua`:
+
+```lua
+hl.layer_rule({ match = { namespace = "^origami$" }, no_anim = true, animation = "none" })
+```
+
 This needs a **patched copy of Ship's GPU runtime** in `~/.local/share/origami-xdg/ship`
 (your normal Ship install is untouched), which `build.sh` builds against. The patch:
 premultiplied-alpha swapchain, the layer surface, an input region the book sets every
@@ -162,7 +168,7 @@ Hyprland changes stay in RAM; `hyprctl reload` puts your config values back.
   - A soft gutter valley falls on the pages, the endpapers and the page edges, with a faint highlight on each page's shoulder.
   - The pages dip only slightly into the binding (`BinderHinge3D.sag`).
   - The two page blocks meet at the spine, each with a page-edge face toward the gutter.
-  - The leather spine is rounded and flattens as the cover opens. It wears the gold bands and the "O · VOL. I" label, so the front board shows only the cover; the shut book is seen a little from its spine side.
+  - The leather spine is rounded and flattens as the cover opens. It wears the gold bands and the "O · VOL. I" label, so the front board shows only the cover;.
   - A satin ribbon hangs from the tail.
   Clicks and slider drags ray-cast onto the curled surface (`Book.curl_hit`).
 - **10-strip paper turn** (`BinderHinge3D.solve_real_paper_turn`). The strips are chained
