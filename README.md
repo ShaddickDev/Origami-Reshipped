@@ -24,7 +24,7 @@ This builds the app and installs:
 - a launcher entry in `~/.local/share/applications/origami.desktop`;
 - kami's systemd units in `~/.config/systemd/user`.
 
-Open **Origami** from Omarchy's app launcher (`Super + Space`, then type "origami"). The book has no window, so opening Origami again closes it. You can also press `Esc` twice, or `q`. Run `./install.sh` again after changing the code.
+Open **Origami** from Omarchy's app launcher (`Super + Space`, then type "origami"). The book has no window, so opening Origami again closes it. You can also press **× Close** on any right-hand page, or `Esc` or `q` once you have clicked the book. Run `./install.sh` again after changing the code.
 
 To uninstall:
 ```bash
@@ -42,14 +42,17 @@ cd ~/Work/Origami
 
 | Input | Does |
 |---|---|
-| Click the cover / **Open ↗** | Swing the cover open on the spine hinge |
-| Click a page margin, `→` `Space` `PgDn` | Next leaf (10-strip paper turn) |
-| Click a left page margin, `←` `PgUp` | Previous leaf |
+| **OPEN** on the cover | Swing the cover open on the spine hinge |
+| **Next Page →**, `→` `Space` `PgDn` | Next leaf (10-strip paper turn) |
+| **← Previous**, `←` `PgUp` | Previous leaf |
+| A chapter tab on the fore-edge | Turn straight to that chapter |
 | Click red-ink controls | Dispatch an action to kami state; the whole book repaints live |
+| Click anywhere else | Nothing: only buttons act |
+| **× Close** (right-hand pages and contents) | Quit Origami |
 | `Home` / `End` | Cover / colophon |
-| `Esc` | Close the cover, then quit · `q` quits |
+| `Esc` or `q` | Quit |
 
-`./bin/origami --shot DIR` renders the test poses in `docs/shots/` offscreen, and writes `DIR/audit.txt`. `./bin/origami --flip DIR` renders every frame of the book opening and flicking through each page; `docs/flip.gif` is made from those frames. The audit clicks every control on every spread through the real 3D path (it projects each control's centre to the screen, then ray-casts the click back) and checks that the right thing happens, including the closed cover and every chapter tab. The latest run passed all 148 controls.
+`./bin/origami --shot DIR` renders the test poses in `docs/shots/` offscreen, and writes `DIR/audit.txt`. `./bin/origami --flip DIR` renders every frame of the book opening and flicking through each page; `docs/flip.gif` is made from those frames. The audit clicks every control on every spread through the real 3D path (it projects each control's centre to the screen, then ray-casts the click back) and checks that the right thing happens, including the closed cover and every chapter tab. The latest run passed all 151 controls.
 That includes a scripted 3D click on "Try" for Aizome on p. 05.
 
 ## On the desktop, not in a window
@@ -86,7 +89,16 @@ within seconds).
   `~/.config`; `hyprctl reload` puts your saved values back. Offscreen `--shot` renders
   never touch Hyprland.
 - **Cursor:** over the book the system pointer is hidden and the book draws its own
-  vermilion ink arrow in the 3D scene, so it sits on the paper with everything else.
+  pen in the 3D scene (its nib is the pointer), so it sits on the paper with everything else.
+- **Keyboard:** a click on the book takes the keyboard (exclusive), so `Esc` quits the book
+  and never reaches the window behind it. When the pointer leaves the book, keys go back to
+  the desktop, so you can type in other windows while the book is open. This lives in the
+  patched runtime (`origami_kbd_mode` in `ship_window_linux.h`).
+- **No battery, no battery pages.** On a machine with no battery in `/sys/class/power_supply`
+  (a desktop), page 9 becomes the lock screen and page 10 motion only; the Battery bar module
+  and the "pause on battery" switch are hidden.
+- **The Bar.** The preview is a real bar for the chosen profile: workspaces, clock and the
+  status modules switched on in sticky 02.
 
 ## kami, applying the book's settings (systemd, on save only)
 

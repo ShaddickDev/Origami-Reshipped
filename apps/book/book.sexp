@@ -482,7 +482,7 @@
 
     (let scene
       (doc "Book scene (kind 6 is the book's own vermilion ink cursor): two-sided paper with UV-locked front/back textures, leather, page edges, no desk: a premultiplied shadow cast onto the desktop behind, offset and blurred so the book reads as lifted off it.")
-      "struct U { r0: vec4<f32>, r1: vec4<f32>, r2: vec4<f32>, r3: vec4<f32>, light: vec4<f32>, leather: vec4<f32>, paper: vec4<f32>, desk: vec4<f32>, edge: vec4<f32>, book: vec4<f32> };\n@group(0) @binding(0) var<uniform> u: U;\n@group(0) @binding(1) var tfront: texture_2d<f32>;\n@group(0) @binding(2) var tback: texture_2d<f32>;\n@group(0) @binding(3) var samp: sampler;\nstruct VIn { @location(0) p: vec3<f32>, @location(1) n: vec3<f32>, @location(2) uv: vec2<f32>, @location(3) k: f32 };\nstruct VOut { @builtin(position) pos: vec4<f32>, @location(0) wp: vec3<f32>, @location(1) n: vec3<f32>, @location(2) uv: vec2<f32>, @location(3) k: f32 };\nstruct FIn { @builtin(position) pos: vec4<f32>, @builtin(front_facing) ff: bool, @location(0) wp: vec3<f32>, @location(1) n: vec3<f32>, @location(2) uv: vec2<f32>, @location(3) k: f32 };\nfn hash2(p: vec2<f32>) -> f32 { return fract(sin(dot(p, vec2<f32>(127.1, 311.7))) * 43758.5453); }\nfn vnoise(p: vec2<f32>) -> f32 {\n  let i = floor(p); let f = fract(p); let w = f * f * (vec2<f32>(3.0, 3.0) - 2.0 * f);\n  return mix(mix(hash2(i), hash2(i + vec2<f32>(1.0, 0.0)), w.x), mix(hash2(i + vec2<f32>(0.0, 1.0)), hash2(i + vec2<f32>(1.0, 1.0)), w.x), w.y);\n}\nfn sd_tri(p: vec2<f32>, p0: vec2<f32>, p1: vec2<f32>, p2: vec2<f32>) -> f32 {\n  let e0 = p1 - p0; let e1 = p2 - p1; let e2 = p0 - p2;\n  let v0 = p - p0; let v1 = p - p1; let v2 = p - p2;\n  let pq0 = v0 - e0 * clamp(dot(v0, e0) / dot(e0, e0), 0.0, 1.0);\n  let pq1 = v1 - e1 * clamp(dot(v1, e1) / dot(e1, e1), 0.0, 1.0);\n  let pq2 = v2 - e2 * clamp(dot(v2, e2) / dot(e2, e2), 0.0, 1.0);\n  let s = sign(e0.x * e2.y - e0.y * e2.x);\n  let d = min(min(vec2<f32>(dot(pq0, pq0), s * (v0.x * e0.y - v0.y * e0.x)), vec2<f32>(dot(pq1, pq1), s * (v1.x * e1.y - v1.y * e1.x))), vec2<f32>(dot(pq2, pq2), s * (v2.x * e2.y - v2.y * e2.x)));\n  return -sqrt(d.x) * sign(d.y);\n}\nfn seg(p: vec2<f32>, a: vec2<f32>, b: vec2<f32>) -> f32 {\n  let pa = p - a; let ba = b - a;\n  let h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);\n  return length(pa - ba * h);\n}\nfn tap4(t: texture_2d<f32>, uv: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>) -> vec4<f32> {\n  return 0.25 * (textureSample(t, samp, uv - 0.125 * dx - 0.375 * dy) + textureSample(t, samp, uv + 0.375 * dx - 0.125 * dy) + textureSample(t, samp, uv + 0.125 * dx + 0.375 * dy) + textureSample(t, samp, uv - 0.375 * dx + 0.125 * dy));\n}\n@vertex fn vs_main(v: VIn) -> VOut {\n  var o: VOut;\n  let p = vec4<f32>(v.p, 1.0);\n  o.pos = vec4<f32>(dot(u.r0, p), dot(u.r1, p), dot(u.r2, p), dot(u.r3, p));\n  o.wp = v.p; o.n = v.n; o.uv = v.uv; o.k = v.k;\n  return o;\n}\n@fragment fn fs_main(i: FIn) -> @location(0) vec4<f32> {\n  let dx = dpdx(i.uv); let dy = dpdy(i.uv);\n  let fa = tap4(tfront, i.uv, dx, dy);\n  let fb = tap4(tback, vec2<f32>(1.0 - i.uv.x, i.uv.y), vec2<f32>(-dx.x, dx.y), vec2<f32>(-dy.x, dy.y));\n  let fc = tap4(tback, i.uv, dx, dy);\n  if (i.k > 5.5 && i.k < 6.5) {\n    let q = vec2<f32>(i.uv.x * 0.8, i.uv.y);\n    let d = sd_tri(q, vec2<f32>(0.04, 0.04), vec2<f32>(0.04, 0.9), vec2<f32>(0.64, 0.64));\n    if (d > 0.06) { discard; }\n    var col = vec3<f32>(0.62, 0.05, 0.02);\n    if (d > -0.02) { col = u.paper.rgb; }\n    if (d > 0.035) { col = vec3<f32>(0.04, 0.03, 0.03); }\n    return vec4<f32>(col, 1.0);\n  }\n  var n = normalize(i.n);\n  let up_side = !i.ff;\n  if (!up_side) { n = -n; }\n  let l = normalize(u.light.xyz);\n  let dif = max(dot(n, l), 0.0);\n  var base = vec3<f32>(1.0, 0.0, 1.0);\n  var spec = 0.0;\n  var amb = 0.46;\n  var kd = 0.68;\n  if (i.k < 0.5) {\n    if (up_side) { base = fa.rgb; } else { base = fb.rgb; }\n    amb = 0.84; kd = 0.2;\n  } else if (i.k < 1.5) {\n    let q = i.wp.xz * 90.0;\n    base = u.leather.rgb * (0.8 + 0.3 * vnoise(q) + 0.1 * hash2(q));\n    let h = normalize(l + normalize(vec3<f32>(0.0, 3.0, 2.5) - i.wp));\n    spec = pow(max(dot(n, h), 0.0), 24.0) * 0.18;\n  } else if (i.k < 2.5) {\n    let s = fract(i.wp.y * 700.0 + vnoise(i.wp.xz * 40.0) * 0.6);\n    base = u.edge.rgb * (0.9 + 0.1 * smoothstep(0.2, 0.8, s));\n    if (abs(i.n.y) < 0.5) {\n      let lf = fract((i.wp.y - 0.03) / 0.014);\n      base = base * (1.0 - 0.5 * (1.0 - smoothstep(0.0, 0.16, lf)));\n    } else {\n      let st = fract((abs(i.wp.x) - 1.0) / 0.009);\n      base = base * (0.7 + 0.4 * smoothstep(0.0, 0.7, st));\n    }\n  } else if (i.k < 3.5) {\n    let dx = max(max(u.book.x - i.wp.x, i.wp.x - u.book.y), 0.0);\n    let dz = max(max(u.book.z - i.wp.z, i.wp.z - u.book.w), 0.0);\n    let contact = 0.30 * exp(-sqrt(dx * dx + dz * dz) * 30.0);\n    let q = i.wp.xz - vec2<f32>(0.05, 0.11);\n    let ex = max(max(u.book.x + 0.03 - q.x, q.x - u.book.y + 0.03), 0.0);\n    let ez = max(max(u.book.z + 0.03 - q.y, q.y - u.book.w + 0.03), 0.0);\n    let e = sqrt(ex * ex + ez * ez);\n    let lifted = 0.55 * exp(-e * 7.5);\n    let sh = 1.0 - (1.0 - contact) * (1.0 - lifted) + (hash2(i.pos.xy) - 0.5) / 255.0;\n    if (sh < 0.006) { discard; }\n    return vec4<f32>(0.0, 0.0, 0.0, sh);\n  } else if (i.k > 8.5) {\n    let ch = i32(floor(i.uv.x + 0.0005));\n    var cols = array<vec3<f32>, 7>(vec3<f32>(0.9, 0.85, 0.7), vec3<f32>(0.93, 0.80, 0.36), vec3<f32>(0.90, 0.62, 0.66), vec3<f32>(0.55, 0.78, 0.64), vec3<f32>(0.50, 0.68, 0.86), vec3<f32>(0.84, 0.40, 0.30), vec3<f32>(0.40, 0.50, 0.78));\n    base = cols[clamp(ch, 0, 6)];\n    let p = vec2<f32>((fract(i.uv.x) - 0.5) * 0.045, (i.uv.y - 0.5) * 0.17);\n    let gh = 0.032;\n    var syms = array<i32, 3>(0, 0, 0);\n    var ns = 0;\n    if (ch == 1) { syms[0] = 1; ns = 1; }\n    if (ch == 2) { syms[0] = 1; syms[1] = 1; ns = 2; }\n    if (ch == 3) { syms[0] = 1; syms[1] = 1; syms[2] = 1; ns = 3; }\n    if (ch == 4) { syms[0] = 1; syms[1] = 5; ns = 2; }\n    if (ch == 5) { syms[0] = 5; ns = 1; }\n    if (ch == 6) { syms[0] = 5; syms[1] = 1; ns = 2; }\n    var total = 0.0;\n    for (var m = 0; m < ns; m++) { if (syms[m] == 5) { total += 0.016; } if (m > 0) { total += 0.008; } }\n    var x = -0.5 * total;\n    var dd = 1.0;\n    for (var m = 0; m < ns; m++) {\n      if (m > 0) { x += 0.008; }\n      if (syms[m] == 1) { dd = min(dd, seg(p, vec2<f32>(x, -0.5 * gh), vec2<f32>(x, 0.5 * gh))); }\n      else { dd = min(dd, min(seg(p, vec2<f32>(x, -0.5 * gh), vec2<f32>(x + 0.008, 0.5 * gh)), seg(p, vec2<f32>(x + 0.008, 0.5 * gh), vec2<f32>(x + 0.016, -0.5 * gh)))); x += 0.016; }\n    }\n    let aa = max(fwidth(p.x), 0.0004);\n    let ink = 1.0 - smoothstep(0.0022 - aa, 0.0022 + aa, dd);\n    let rim = smoothstep(0.0, 0.003, min(min(0.0225 - abs(p.x), 0.085 - abs(p.y)), 1.0));\n    base = mix(base * 0.72, base, rim);\n    base = mix(base, vec3<f32>(0.13, 0.11, 0.1), ink);\n    amb = 0.78; kd = 0.3;\n  } else if (i.k > 7.5) {\n    base = fa.rgb; amb = 0.58; kd = 0.6;\n  } else if (i.k > 6.5) {\n    base = vec3<f32>(0.6, 0.07, 0.04) * (0.86 + 0.14 * sin(i.uv.x * 60.0 + i.wp.z * 30.0));\n    let hs = normalize(l + normalize(vec3<f32>(0.0, 3.0, 2.5) - i.wp));\n    spec = pow(max(dot(n, hs), 0.0), 18.0) * 0.3;\n    amb = 0.55;\n  } else if (i.k < 4.5) {\n    base = fa.rgb; amb = 0.84; kd = 0.2;\n  } else {\n    base = fc.rgb; amb = 0.84; kd = 0.2;\n  }\n  var gutter = 1.0;\n  if (i.k < 0.5 || (i.k > 1.5 && i.k < 2.5) || (i.k > 3.5 && i.k < 5.5)) { let gx = abs(i.wp.x); gutter = 1.0 - 0.42 * exp(-gx * 15.0) - 0.18 * exp(-gx * 60.0) + 0.035 * exp(-pow((gx - 0.11) / 0.05, 2.0)); }\n  let lit = base * (amb + kd * dif) * gutter + vec3<f32>(spec, spec, spec);\n  return vec4<f32>(lit, 1.0);\n}"))
+      "struct U { r0: vec4<f32>, r1: vec4<f32>, r2: vec4<f32>, r3: vec4<f32>, light: vec4<f32>, leather: vec4<f32>, paper: vec4<f32>, desk: vec4<f32>, edge: vec4<f32>, book: vec4<f32> };\n@group(0) @binding(0) var<uniform> u: U;\n@group(0) @binding(1) var tfront: texture_2d<f32>;\n@group(0) @binding(2) var tback: texture_2d<f32>;\n@group(0) @binding(3) var samp: sampler;\nstruct VIn { @location(0) p: vec3<f32>, @location(1) n: vec3<f32>, @location(2) uv: vec2<f32>, @location(3) k: f32 };\nstruct VOut { @builtin(position) pos: vec4<f32>, @location(0) wp: vec3<f32>, @location(1) n: vec3<f32>, @location(2) uv: vec2<f32>, @location(3) k: f32 };\nstruct FIn { @builtin(position) pos: vec4<f32>, @builtin(front_facing) ff: bool, @location(0) wp: vec3<f32>, @location(1) n: vec3<f32>, @location(2) uv: vec2<f32>, @location(3) k: f32 };\nfn hash2(p: vec2<f32>) -> f32 { return fract(sin(dot(p, vec2<f32>(127.1, 311.7))) * 43758.5453); }\nfn vnoise(p: vec2<f32>) -> f32 {\n  let i = floor(p); let f = fract(p); let w = f * f * (vec2<f32>(3.0, 3.0) - 2.0 * f);\n  return mix(mix(hash2(i), hash2(i + vec2<f32>(1.0, 0.0)), w.x), mix(hash2(i + vec2<f32>(0.0, 1.0)), hash2(i + vec2<f32>(1.0, 1.0)), w.x), w.y);\n}\nfn sd_tri(p: vec2<f32>, p0: vec2<f32>, p1: vec2<f32>, p2: vec2<f32>) -> f32 {\n  let e0 = p1 - p0; let e1 = p2 - p1; let e2 = p0 - p2;\n  let v0 = p - p0; let v1 = p - p1; let v2 = p - p2;\n  let pq0 = v0 - e0 * clamp(dot(v0, e0) / dot(e0, e0), 0.0, 1.0);\n  let pq1 = v1 - e1 * clamp(dot(v1, e1) / dot(e1, e1), 0.0, 1.0);\n  let pq2 = v2 - e2 * clamp(dot(v2, e2) / dot(e2, e2), 0.0, 1.0);\n  let s = sign(e0.x * e2.y - e0.y * e2.x);\n  let d = min(min(vec2<f32>(dot(pq0, pq0), s * (v0.x * e0.y - v0.y * e0.x)), vec2<f32>(dot(pq1, pq1), s * (v1.x * e1.y - v1.y * e1.x))), vec2<f32>(dot(pq2, pq2), s * (v2.x * e2.y - v2.y * e2.x)));\n  return -sqrt(d.x) * sign(d.y);\n}\nfn seg(p: vec2<f32>, a: vec2<f32>, b: vec2<f32>) -> f32 {\n  let pa = p - a; let ba = b - a;\n  let h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);\n  return length(pa - ba * h);\n}\nfn tap4(t: texture_2d<f32>, uv: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>) -> vec4<f32> {\n  return 0.25 * (textureSample(t, samp, uv - 0.125 * dx - 0.375 * dy) + textureSample(t, samp, uv + 0.375 * dx - 0.125 * dy) + textureSample(t, samp, uv + 0.125 * dx + 0.375 * dy) + textureSample(t, samp, uv - 0.375 * dx + 0.125 * dy));\n}\n@vertex fn vs_main(v: VIn) -> VOut {\n  var o: VOut;\n  let p = vec4<f32>(v.p, 1.0);\n  o.pos = vec4<f32>(dot(u.r0, p), dot(u.r1, p), dot(u.r2, p), dot(u.r3, p));\n  o.wp = v.p; o.n = v.n; o.uv = v.uv; o.k = v.k;\n  return o;\n}\n@fragment fn fs_main(i: FIn) -> @location(0) vec4<f32> {\n  let dx = dpdx(i.uv); let dy = dpdy(i.uv);\n  let fa = tap4(tfront, i.uv, dx, dy);\n  let fb = tap4(tback, vec2<f32>(1.0 - i.uv.x, i.uv.y), vec2<f32>(-dx.x, dx.y), vec2<f32>(-dy.x, dy.y));\n  let fc = tap4(tback, i.uv, dx, dy);\n  if (i.k > 5.5 && i.k < 6.5) {\n    let q = vec2<f32>(i.uv.x * 0.8, i.uv.y);\n    let ax = normalize(vec2<f32>(0.5, 0.86));\n    let t = dot(q, ax);\n    let sn = q.x * ax.y - q.y * ax.x;\n    let nn = abs(sn);\n    let hw = select(0.085, 0.078 * clamp(t / 0.24, 0.0, 1.0), t < 0.24);\n    let ring = 0.012 * clamp(t / 0.06, 0.25, 1.0);\n    if (t < -0.01 || t > 0.97 || nn > hw + 2.0 * ring) { discard; }\n    var col = u.paper.rgb;\n    if (nn < hw + ring) { col = vec3<f32>(0.05, 0.04, 0.04); }\n    if (nn < hw) {\n      if (t < 0.24) {\n        col = mix(vec3<f32>(0.55, 0.53, 0.5), vec3<f32>(0.86, 0.84, 0.8), smoothstep(-hw, hw, sn));\n        if (nn < 0.005 && t > 0.06 && t < 0.2) { col = vec3<f32>(0.08, 0.07, 0.07); }\n      } else if (t < 0.31) {\n        col = vec3<f32>(0.86, 0.66, 0.3) * (0.8 + 0.3 * smoothstep(-hw, hw, sn));\n      } else {\n        col = vec3<f32>(0.62, 0.06, 0.03) * (0.75 + 0.5 * smoothstep(-hw, hw * 0.6, sn));\n      }\n    }\n    return vec4<f32>(col, 1.0);\n  }\n  var n = normalize(i.n);\n  let up_side = !i.ff;\n  if (!up_side) { n = -n; }\n  let l = normalize(u.light.xyz);\n  let dif = max(dot(n, l), 0.0);\n  var base = vec3<f32>(1.0, 0.0, 1.0);\n  var spec = 0.0;\n  var amb = 0.46;\n  var kd = 0.68;\n  if (i.k < 0.5) {\n    if (up_side) { base = fa.rgb; } else { base = fb.rgb; }\n    amb = 0.84; kd = 0.2;\n  } else if (i.k < 1.5) {\n    let q = i.wp.xz * 90.0;\n    base = u.leather.rgb * (0.8 + 0.3 * vnoise(q) + 0.1 * hash2(q));\n    let h = normalize(l + normalize(vec3<f32>(0.0, 3.0, 2.5) - i.wp));\n    spec = pow(max(dot(n, h), 0.0), 24.0) * 0.18;\n  } else if (i.k < 2.5) {\n    let s = fract(i.wp.y * 700.0 + vnoise(i.wp.xz * 40.0) * 0.6);\n    base = u.edge.rgb * (0.9 + 0.1 * smoothstep(0.2, 0.8, s));\n    if (abs(i.n.y) < 0.5) {\n      let lf = fract((i.wp.y - 0.03) / 0.014);\n      base = base * (1.0 - 0.5 * (1.0 - smoothstep(0.0, 0.16, lf)));\n    } else {\n      let st = fract((abs(i.wp.x) - 1.0) / 0.009);\n      base = base * (0.7 + 0.4 * smoothstep(0.0, 0.7, st));\n    }\n  } else if (i.k < 3.5) {\n    let dx = max(max(u.book.x - i.wp.x, i.wp.x - u.book.y), 0.0);\n    let dz = max(max(u.book.z - i.wp.z, i.wp.z - u.book.w), 0.0);\n    let contact = 0.30 * exp(-sqrt(dx * dx + dz * dz) * 30.0);\n    let q = i.wp.xz - vec2<f32>(0.05, 0.11);\n    let ex = max(max(u.book.x + 0.03 - q.x, q.x - u.book.y + 0.03), 0.0);\n    let ez = max(max(u.book.z + 0.03 - q.y, q.y - u.book.w + 0.03), 0.0);\n    let e = sqrt(ex * ex + ez * ez);\n    let lifted = 0.55 * exp(-e * 7.5);\n    let sh = 1.0 - (1.0 - contact) * (1.0 - lifted) + (hash2(i.pos.xy) - 0.5) / 255.0;\n    if (sh < 0.006) { discard; }\n    return vec4<f32>(0.0, 0.0, 0.0, sh);\n  } else if (i.k > 8.5) {\n    let ch = i32(floor(i.uv.x + 0.0005));\n    var cols = array<vec3<f32>, 7>(vec3<f32>(0.9, 0.85, 0.7), vec3<f32>(0.93, 0.80, 0.36), vec3<f32>(0.90, 0.62, 0.66), vec3<f32>(0.55, 0.78, 0.64), vec3<f32>(0.50, 0.68, 0.86), vec3<f32>(0.84, 0.40, 0.30), vec3<f32>(0.40, 0.50, 0.78));\n    base = cols[clamp(ch, 0, 6)];\n    let p = vec2<f32>((fract(i.uv.x) - 0.5) * 0.045, (i.uv.y - 0.5) * 0.17);\n    let gh = 0.032;\n    var syms = array<i32, 3>(0, 0, 0);\n    var ns = 0;\n    if (ch == 1) { syms[0] = 1; ns = 1; }\n    if (ch == 2) { syms[0] = 1; syms[1] = 1; ns = 2; }\n    if (ch == 3) { syms[0] = 1; syms[1] = 1; syms[2] = 1; ns = 3; }\n    if (ch == 4) { syms[0] = 1; syms[1] = 5; ns = 2; }\n    if (ch == 5) { syms[0] = 5; ns = 1; }\n    if (ch == 6) { syms[0] = 5; syms[1] = 1; ns = 2; }\n    var total = 0.0;\n    for (var m = 0; m < ns; m++) { if (syms[m] == 5) { total += 0.016; } if (m > 0) { total += 0.008; } }\n    var x = -0.5 * total;\n    var dd = 1.0;\n    for (var m = 0; m < ns; m++) {\n      if (m > 0) { x += 0.008; }\n      if (syms[m] == 1) { dd = min(dd, seg(p, vec2<f32>(x, -0.5 * gh), vec2<f32>(x, 0.5 * gh))); }\n      else { dd = min(dd, min(seg(p, vec2<f32>(x, -0.5 * gh), vec2<f32>(x + 0.008, 0.5 * gh)), seg(p, vec2<f32>(x + 0.008, 0.5 * gh), vec2<f32>(x + 0.016, -0.5 * gh)))); x += 0.016; }\n    }\n    let aa = max(fwidth(p.x), 0.0004);\n    let ink = 1.0 - smoothstep(0.0022 - aa, 0.0022 + aa, dd);\n    let rim = smoothstep(0.0, 0.003, min(min(0.0225 - abs(p.x), 0.085 - abs(p.y)), 1.0));\n    base = mix(base * 0.72, base, rim);\n    base = mix(base, vec3<f32>(0.13, 0.11, 0.1), ink);\n    amb = 0.78; kd = 0.3;\n  } else if (i.k > 7.5) {\n    base = fa.rgb; amb = 0.58; kd = 0.6;\n  } else if (i.k > 6.5) {\n    base = vec3<f32>(0.6, 0.07, 0.04) * (0.86 + 0.14 * sin(i.uv.x * 60.0 + i.wp.z * 30.0));\n    let hs = normalize(l + normalize(vec3<f32>(0.0, 3.0, 2.5) - i.wp));\n    spec = pow(max(dot(n, hs), 0.0), 18.0) * 0.3;\n    amb = 0.55;\n  } else if (i.k < 4.5) {\n    base = fa.rgb; amb = 0.84; kd = 0.2;\n  } else {\n    base = fc.rgb; amb = 0.84; kd = 0.2;\n  }\n  var gutter = 1.0;\n  if (i.k < 0.5 || (i.k > 1.5 && i.k < 2.5) || (i.k > 3.5 && i.k < 5.5)) { let gx = abs(i.wp.x); gutter = 1.0 - 0.42 * exp(-gx * 15.0) - 0.18 * exp(-gx * 60.0) + 0.035 * exp(-pow((gx - 0.11) / 0.05, 2.0)); }\n  let lit = base * (amb + kd * dif) * gutter + vec3<f32>(spec, spec, spec);\n  return vec4<f32>(lit, 1.0);\n}"))
 
   (module Theme
     (doc "The four Origami paper stocks: leather, paper, card, two fountain-pen inks and the sticky-note colours.")
@@ -917,16 +917,18 @@
         (let p (.pal c))
         (let head (.blue p))
         (let _a (txt c mono margin 50.0 15.0 head chapter))
+        (let qw (+ (width c mono 17.0 "× Close") 28.0))
         (let _b
           (Paint.text_right
             (.cv c)
             (.at c)
             mono
-            (- pw margin)
+            (if verso (- pw margin) (- (- (- pw margin) qw) 16.0))
             50.0
             15.0
             head
             (Std.String.join ["P. " (two n)] (~sep ""))))
+        (if verso () (do (let _q (pill c (- (- pw margin) qw) 20.0 "× Close" false 1199)) ()))
         (Paint.dotted (.cv c) margin 64.0 (- pw (* 2.0 margin)) 1.4 (Paint.alpha (.blue p) 0.55))
         (let fy (- ph 92.0))
         (Paint.dotted (.cv c) margin fy (- pw (* 2.0 margin)) 1.4 (Paint.alpha (.blue p) 0.55))
@@ -1574,9 +1576,14 @@
           (Paint.alpha (.blue p) 0.55))
         (Ui.title c 160.0 "Contents")
         (let names
-          ["Display & Window Management" "User Interface & System Bar"
-            "Theme Customization & Moodboard" "Application Management & Interaction"
-            "Power, Battery & Accessibility" "Development, Plugins & Colophon"])
+          [
+            "Display & Window Management"
+            "User Interface & System Bar"
+            "Theme Customization & Moodboard"
+            "Application Management & Interaction"
+            (if (== (.bat c) "") "Lock, Motion & Accessibility" "Power, Battery & Accessibility")
+            "Development, Plugins & Colophon"
+          ])
         (let numerals ["I" "II" "III" "IV" "V" "VI"])
         (let (mut i) 0)
         (for (nm names)
@@ -1603,11 +1610,26 @@
               0.8
               (.faint p))
             (set i (+ i 1))))
-        (Ui.note
-          c
-          Ui.margin
-          960.0
-          "Arrow keys or click a page edge to turn  ·  Esc closes the cover")))
+        (do
+          (let _cc (Ui.pill c Ui.margin (- Ui.ph 70.0) "← Close Cover" false 1101))
+          (let _cq
+            (Ui.pill
+              c
+              (- (- Ui.pw Ui.margin) (+ (Ui.width c Ui.mono 17.0 "× Close") 28.0))
+              (- Ui.ph 70.0)
+              "× Close"
+              false
+              1199))
+          (let _nt
+            (Ui.txt
+              c
+              Ui.mono
+              (+ Ui.margin 190.0)
+              (- Ui.ph 45.0)
+              15.0
+              (.blue (.pal c))
+              "Arrow keys turn  ·  Esc closes"))
+          ())))
 
     (fn folio2
       (doc "Two-digit page number.")
@@ -1872,33 +1894,82 @@
         ()))
 
     (fn bar_preview
-      (doc "Draw the selected bar profile.")
+      (doc "A real-looking bar for the selected profile over a sketch of the desktop: the workspaces, the clock and the status modules switched on in sticky 02, laid out the way that profile lays them out (ruler, floating, split pills or kado island).")
       ((c Ui.Ctx) (x Std.Float) (y Std.Float) (w Std.Float)) (returns Unit) (effects) (errors)
       (do
         (let p (.pal c))
-        (let st (.st c))
-        (let bg (Paint.alpha (.ink p) 0.85))
-        (Paint.rect (.cv c) x y w 120.0 (Paint.alpha (.blue p) 0.1))
-        (match (.bar st)
-          (0 (Paint.rect (.cv c) x y w 26.0 bg))
-          (1 (Paint.rect (.cv c) (+ x 12.0) (+ y 10.0) (- w 24.0) 30.0 bg))
+        (let cv (.cv c))
+        (let md (.modules (.st c)))
+        (let prof (.bar (.st c)))
+        (let bg (Paint.Rgba .r 0.1 .g 0.1 .b 0.12 .a 0.95))
+        (let fg (Paint.Rgba .r 0.93 .g 0.91 .b 0.87 .a 1.0))
+        (Paint.rrect cv x y w 120.0 6.0 (Paint.mix (.blue p) (.ink p) 0.45))
+        (let bh (if (== prof 0) 26.0 28.0))
+        (let by (if (== prof 0) y (+ y 8.0)))
+        (let ty (+ by 18.0))
+        (let wy (+ (+ by bh) 8.0))
+        (let wh (- (+ y 112.0) wy))
+        (Paint.rrect cv (+ x 10.0) wy (- (* 0.55 w) 15.0) wh 4.0 (Paint.alpha (.card p) 0.92))
+        (Paint.rframe cv (+ x 10.0) wy (- (* 0.55 w) 15.0) wh 4.0 1.6 (.red p))
+        (Paint.rrect
+          cv
+          (+ (+ x (* 0.55 w)) 5.0)
+          wy
+          (- (* 0.45 w) 15.0)
+          wh
+          4.0
+          (Paint.alpha (.card p) 0.7))
+        (let ws (Kami.bit md 0))
+        (let wsw (if ws (bar_ws c 0.0 0.0 false) 0.0))
+        (let clk "15:42")
+        (let cw (if (Kami.bit md 1) (Ui.width c Ui.mono 12.0 clk) 0.0))
+        (let sw (bar_status c 0.0 0.0 false))
+        (let cx (+ x (* 0.5 w)))
+        (match prof
+          (0
+            (do
+              (Paint.rect cv x by w bh bg)
+              (let _a (bar_ws c (+ x 10.0) ty ws))
+              (if (> cw 0.0)
+                (do (let _k (Paint.text_center cv (.at c) Ui.mono cx ty 12.0 fg clk)) ())
+                ())
+              (let _b (bar_status c (- (- (+ x w) 10.0) sw) ty true))
+              ()))
+          (1
+            (do
+              (Paint.rrect cv (+ x 12.0) by (- w 24.0) bh 8.0 bg)
+              (let _a (bar_ws c (+ x 22.0) ty ws))
+              (if (> cw 0.0)
+                (do (let _k (Paint.text_center cv (.at c) Ui.mono cx ty 12.0 fg clk)) ())
+                ())
+              (let _b (bar_status c (- (- (+ x w) 22.0) sw) ty true))
+              ()))
           (2
             (do
-              (Paint.rect (.cv c) (+ x 12.0) (+ y 10.0) 90.0 28.0 bg)
-              (Paint.rect (.cv c) (- (+ x (* 0.5 w)) 50.0) (+ y 10.0) 100.0 28.0 bg)
-              (Paint.rect (.cv c) (- (+ x w) 132.0) (+ y 10.0) 120.0 28.0 bg)))
-          (_ (Paint.rect (.cv c) (- (+ x (* 0.5 w)) 80.0) (+ y 10.0) 160.0 36.0 bg)))
-        (let _clk
-          (Paint.text_center
-            (.cv c)
-            (.at c)
-            Ui.mono
-            (+ x (* 0.5 w))
-            (+ y (if (== (.bar st) 0) 18.0 30.0))
-            12.0
-            (.paper p)
-            "15:42"))
-        ()))
+              (if (> wsw 0.0) (Paint.rrect cv (+ x 12.0) by (+ wsw 16.0) bh 14.0 bg) ())
+              (let _a (bar_ws c (+ x 20.0) ty ws))
+              (if (> cw 0.0)
+                (do
+                  (Paint.rrect cv (- cx (+ (* 0.5 cw) 12.0)) by (+ cw 24.0) bh 14.0 bg)
+                  (let _k (Paint.text_center cv (.at c) Ui.mono cx ty 12.0 fg clk))
+                  ())
+                ())
+              (if (> sw 0.0)
+                (Paint.rrect cv (- (- (+ x w) 12.0) (+ sw 20.0)) by (+ sw 20.0) bh 14.0 bg)
+                ())
+              (let _b (bar_status c (- (- (+ x w) 22.0) sw) ty true))
+              ()))
+          (_
+            (do
+              (let gw (+ (+ wsw cw) sw))
+              (let iw (+ gw 64.0))
+              (let ix (- cx (* 0.5 iw)))
+              (Paint.rrect cv ix by iw 30.0 15.0 bg)
+              (let _a (bar_ws c (+ ix 14.0) ty ws))
+              (let kx (+ (+ ix 14.0) (+ wsw 18.0)))
+              (if (> cw 0.0) (do (let _k (Paint.text cv (.at c) Ui.mono kx ty 12.0 fg clk)) ()) ())
+              (let _b (bar_status c (+ kx (+ cw 18.0)) ty true))
+              ())))))
 
     (fn p03
       (doc "Bar profiles and live modules stickies.")
@@ -1934,7 +2005,10 @@
             (_ "kado · clock-first island")))
         (let s2 500.0)
         (Ui.sticky n m s2 680.0 436.0 (.sakura (.pal n)) "STICKY 02 · MODULES & DRAWERS" "kado")
-        (let mods ["Workspaces" "Clock" "Recorder" "CPU" "Network" "Audio" "Battery"])
+        (let mods
+          (if (== (.bat c) "")
+            ["Workspaces" "Clock" "Recorder" "CPU" "Network" "Audio"]
+            ["Workspaces" "Clock" "Recorder" "CPU" "Network" "Audio" "Battery"]))
         (let (mut i) 0)
         (for (nm mods)
           (do
@@ -2201,154 +2275,158 @@
     (fn p09
       (doc "Battery: the indicator style for the bar, drawn with this machine's real charge, and the battery's state as /sys reports it; a machine on mains power says so.")
       ((c Ui.Ctx)) (returns Unit) (effects) (errors)
-      (do
-        (let p (.pal c))
-        (let st (.st c))
-        (let m Ui.margin)
-        (let x0 (+ m 16.0))
-        (Ui.title c 118.0 "Battery")
-        (let parts (Std.String.split (.bat c) (~on "|")))
-        (let has (Std.Bool.not (== (.bat c) "")))
-        (let cap (if has (Std.Array.at parts 0) "82"))
-        (let status (if (&& has (> (Std.Array.len parts) 1)) (Std.Array.at parts 1) ""))
-        (let frac (/ (Std.Float.from_int (Disp.clampi (Disp.int cap) 0 100)) 100.0))
-        (let y0
-          (Ui.card
-            c
-            m
-            146.0
-            680.0
-            420.0
-            "INDICATOR STYLE"
-            (if has "bar · kado" "preview · sample charge")))
-        (let y1 (Ui.pills c x0 y0 ["Minimal" "Washi Card" "Stamp"] (.battery st) 800))
-        (let x (+ m 190.0))
-        (let y (+ y1 20.0))
-        (match (.battery st)
-          (0
-            (do
-              (Paint.rframe (.cv c) x (+ y 40.0) 280.0 120.0 12.0 3.0 (.ink p))
-              (Paint.rrect (.cv c) (+ x 282.0) (+ y 80.0) 14.0 40.0 4.0 (.ink p))
-              (Paint.rrect (.cv c) (+ x 12.0) (+ y 52.0) (* 256.0 frac) 96.0 6.0 (.blue p))))
-          (1
-            (do
-              (let n (Ui.on_paper c))
-              (Ui.sticky
-                n
-                (- x 20.0)
-                y
-                340.0
-                230.0
-                (.sky (.pal n))
-                "WASHI"
-                (if has "BATTERY" "SAMPLE"))
-              (let _a
-                (Ui.txt
+      (if (== (.bat c) "")
+        (desk09 c)
+        (do
+          (let p (.pal c))
+          (let st (.st c))
+          (let m Ui.margin)
+          (let x0 (+ m 16.0))
+          (Ui.title c 118.0 "Battery")
+          (let parts (Std.String.split (.bat c) (~on "|")))
+          (let has (Std.Bool.not (== (.bat c) "")))
+          (let cap (if has (Std.Array.at parts 0) "82"))
+          (let status (if (&& has (> (Std.Array.len parts) 1)) (Std.Array.at parts 1) ""))
+          (let frac (/ (Std.Float.from_int (Disp.clampi (Disp.int cap) 0 100)) 100.0))
+          (let y0
+            (Ui.card
+              c
+              m
+              146.0
+              680.0
+              420.0
+              "INDICATOR STYLE"
+              (if has "bar · kado" "preview · sample charge")))
+          (let y1 (Ui.pills c x0 y0 ["Minimal" "Washi Card" "Stamp"] (.battery st) 800))
+          (let x (+ m 190.0))
+          (let y (+ y1 20.0))
+          (match (.battery st)
+            (0
+              (do
+                (Paint.rframe (.cv c) x (+ y 40.0) 280.0 120.0 12.0 3.0 (.ink p))
+                (Paint.rrect (.cv c) (+ x 282.0) (+ y 80.0) 14.0 40.0 4.0 (.ink p))
+                (Paint.rrect (.cv c) (+ x 12.0) (+ y 52.0) (* 256.0 frac) 96.0 6.0 (.blue p))))
+            (1
+              (do
+                (let n (Ui.on_paper c))
+                (Ui.sticky
                   n
-                  Ui.ital
-                  (+ x 14.0)
-                  (+ y 170.0)
-                  84.0
-                  (.ink (.pal n))
-                  (Std.String.join [cap "%"] (~sep ""))))
-              ()))
-          (_
+                  (- x 20.0)
+                  y
+                  340.0
+                  230.0
+                  (.sky (.pal n))
+                  "WASHI"
+                  (if has "BATTERY" "SAMPLE"))
+                (let _a
+                  (Ui.txt
+                    n
+                    Ui.ital
+                    (+ x 14.0)
+                    (+ y 170.0)
+                    84.0
+                    (.ink (.pal n))
+                    (Std.String.join [cap "%"] (~sep ""))))
+                ()))
+            (_
+              (do
+                (Paint.rframe (.cv c) (+ x 30.0) y 220.0 220.0 14.0 6.0 (.red p))
+                (Paint.rframe (.cv c) (+ x 44.0) (+ y 14.0) 192.0 192.0 10.0 2.0 (.red p))
+                (let _a
+                  (Paint.text_center
+                    (.cv c)
+                    (.at c)
+                    Ui.bold
+                    (+ x 140.0)
+                    (+ y 132.0)
+                    64.0
+                    (.red p)
+                    cap))
+                ())))
+          (let y2
+            (Ui.card
+              c
+              m
+              582.0
+              680.0
+              140.0
+              (if has "THIS MACHINE" "POWER")
+              (if has (Std.String.ascii_lowercase status) "mains")))
+          (if has
             (do
-              (Paint.rframe (.cv c) (+ x 30.0) y 220.0 220.0 14.0 6.0 (.red p))
-              (Paint.rframe (.cv c) (+ x 44.0) (+ y 14.0) 192.0 192.0 10.0 2.0 (.red p))
-              (let _a
-                (Paint.text_center
-                  (.cv c)
-                  (.at c)
-                  Ui.bold
-                  (+ x 140.0)
-                  (+ y 132.0)
-                  64.0
-                  (.red p)
-                  cap))
-              ())))
-        (let y2
-          (Ui.card
-            c
-            m
-            582.0
-            680.0
-            140.0
-            (if has "THIS MACHINE" "POWER")
-            (if has (Std.String.ascii_lowercase status) "mains")))
-        (if has
-          (do
-            (Ui.note c x0 (+ y2 8.0) (Std.String.join [cap "% · " status] (~sep "")))
-            (Ui.meter c x0 (+ y2 32.0) 646.0 frac))
-          (Ui.note c x0 (+ y2 8.0) "No battery found: this machine runs on mains."))))
+              (Ui.note c x0 (+ y2 8.0) (Std.String.join [cap "% · " status] (~sep "")))
+              (Ui.meter c x0 (+ y2 32.0) 646.0 frac))
+            (Ui.note c x0 (+ y2 8.0) "No battery found: this machine runs on mains.")))))
 
     (fn p10
       (doc "Lock screen and motion.")
       ((c Ui.Ctx)) (returns Unit) (effects) (errors)
-      (do
-        (let p (.pal c))
-        (let st (.st c))
-        (let m Ui.margin)
-        (let x (+ m 16.0))
-        (Ui.title c 118.0 "Lock & Motion")
-        (let y0 (Ui.card c m 146.0 680.0 370.0 "LOCK SCREEN STYLE" "hyprlock"))
-        (let y1 (Ui.pills c x y0 ["Hanko Seal" "Paper Fold" "Plain Sumi"] (.lock st) 1500))
-        (let pw2 646.0)
-        (Paint.rrect
-          (.cv c)
-          x
-          y1
-          pw2
-          230.0
-          8.0
+      (if (== (.bat c) "")
+        (desk10 c)
+        (do
+          (let p (.pal c))
+          (let st (.st c))
+          (let m Ui.margin)
+          (let x (+ m 16.0))
+          (Ui.title c 118.0 "Lock & Motion")
+          (let y0 (Ui.card c m 146.0 680.0 370.0 "LOCK SCREEN STYLE" "hyprlock"))
+          (let y1 (Ui.pills c x y0 ["Hanko Seal" "Paper Fold" "Plain Sumi"] (.lock st) 1500))
+          (let pw2 646.0)
+          (Paint.rrect
+            (.cv c)
+            x
+            y1
+            pw2
+            230.0
+            8.0
+            (match (.lock st)
+              (0 (.card p))
+              (1 (.paper p))
+              (_ (.ink p))))
           (match (.lock st)
-            (0 (.card p))
-            (1 (.paper p))
-            (_ (.ink p))))
-        (match (.lock st)
-          (0
-            (do
-              (Paint.rframe
-                (.cv c)
-                (- (+ x (* 0.5 pw2)) 60.0)
-                (+ y1 54.0)
-                120.0
-                120.0
-                12.0
-                5.0
-                (.red p))
-              (let _a
-                (Paint.text_center
+            (0
+              (do
+                (Paint.rframe
                   (.cv c)
-                  (.at c)
-                  Ui.bold
-                  (+ x (* 0.5 pw2))
-                  (+ y1 130.0)
-                  40.0
-                  (.red p)
-                  "ORI"))
-              ()))
-          (1
-            (do
-              (Paint.line (.cv c) x y1 (+ x pw2) (+ y1 230.0) 1.2 (.faint p))
-              (Paint.line (.cv c) (+ x pw2) y1 x (+ y1 230.0) 1.2 (.faint p))))
-          (_
-            (do
-              (let _b
-                (Paint.text_center
-                  (.cv c)
-                  (.at c)
-                  Ui.ital
-                  (+ x (* 0.5 pw2))
-                  (+ y1 136.0)
-                  48.0
-                  (.paper p)
-                  "15:42"))
-              ())))
-        (let y2 (Ui.card c m 532.0 680.0 210.0 "MOTION & PAUSE" "live · animations"))
-        (let y3 (Ui.pills c x y2 ["Linear" "Paper Ease" "Spring"] (.curve st) 2400))
-        (Ui.toggle c x y3 "Reduced motion (fast page turns)" (.reduced st) 900)
-        (Ui.toggle c x (+ y3 44.0) "Pause animations on battery" (.pause st) 2500)))
+                  (- (+ x (* 0.5 pw2)) 60.0)
+                  (+ y1 54.0)
+                  120.0
+                  120.0
+                  12.0
+                  5.0
+                  (.red p))
+                (let _a
+                  (Paint.text_center
+                    (.cv c)
+                    (.at c)
+                    Ui.bold
+                    (+ x (* 0.5 pw2))
+                    (+ y1 130.0)
+                    40.0
+                    (.red p)
+                    "ORI"))
+                ()))
+            (1
+              (do
+                (Paint.line (.cv c) x y1 (+ x pw2) (+ y1 230.0) 1.2 (.faint p))
+                (Paint.line (.cv c) (+ x pw2) y1 x (+ y1 230.0) 1.2 (.faint p))))
+            (_
+              (do
+                (let _b
+                  (Paint.text_center
+                    (.cv c)
+                    (.at c)
+                    Ui.ital
+                    (+ x (* 0.5 pw2))
+                    (+ y1 136.0)
+                    48.0
+                    (.paper p)
+                    "15:42"))
+                ())))
+          (let y2 (Ui.card c m 532.0 680.0 210.0 "MOTION & PAUSE" "live · animations"))
+          (let y3 (Ui.pills c x y2 ["Linear" "Paper Ease" "Spring"] (.curve st) 2400))
+          (Ui.toggle c x y3 "Reduced motion (fast page turns)" (.reduced st) 900)
+          (Ui.toggle c x (+ y3 44.0) "Pause animations on battery" (.pause st) 2500))))
 
     (fn p11
       (doc "Workshop: prompter, snippets, detected plugins, live readout.")
@@ -2457,7 +2535,192 @@
         (Paint.rect cv 6.0 (- y 8.0) 78.0 7.0 (Paint.Rgba .r 1.0 .g 1.0 .b 1.0 .a 0.1))
         (Paint.rect cv 6.0 (- y 4.0) 78.0 2.0 (Paint.alpha gold 0.95))
         (Paint.rect cv 6.0 (+ y 2.0) 78.0 2.0 (Paint.alpha gold 0.95))
-        (Paint.rect cv 6.0 (+ y 8.0) 78.0 2.0 (Paint.Rgba .r 0.0 .g 0.0 .b 0.0 .a 0.35)))))
+        (Paint.rect cv 6.0 (+ y 8.0) 78.0 2.0 (Paint.Rgba .r 0.0 .g 0.0 .b 0.0 .a 0.35))))
+
+    (fn bar_ws
+      (doc "Workspace numbers 1–5 from x at text baseline y, the first one active; draws only when draw is true. Returns their width.")
+      ((c Ui.Ctx) (x Std.Float) (y Std.Float) (draw Bool)) (returns Std.Float) (effects) (errors)
+      (do
+        (if draw
+          (do
+            (let (mut k) 0)
+            (while (< k 5)
+              (do
+                (let cx (+ x (* (Std.Float.from_int k) 18.0)))
+                (if (== k 0) (Paint.rrect (.cv c) cx (- y 12.0) 15.0 16.0 3.0 (.red (.pal c))) ())
+                (let _t
+                  (Paint.text_center
+                    (.cv c)
+                    (.at c)
+                    Ui.mono
+                    (+ cx 7.5)
+                    y
+                    11.0
+                    (if (== k 0)
+                      (Paint.Rgba .r 1.0 .g 1.0 .b 1.0 .a 1.0)
+                      (Paint.Rgba .r 0.93 .g 0.91 .b 0.87 .a 0.6))
+                    (Std.Int.to_string (+ k 1))))
+                (set k (+ k 1)))))
+          ())
+        87.0))
+
+    (fn bar_status
+      (doc "The status modules switched on in sticky 02 (recorder, CPU, network, audio, and battery when this machine has one), set from x at text baseline y; draws only when draw is true. Returns their width.")
+      ((c Ui.Ctx) (x Std.Float) (y Std.Float) (draw Bool)) (returns Std.Float) (effects) (errors)
+      (do
+        (let cv (.cv c))
+        (let md (.modules (.st c)))
+        (let fg (Paint.Rgba .r 0.93 .g 0.91 .b 0.87 .a 1.0))
+        (let red (Paint.Rgba .r 0.92 .g 0.32 .b 0.26 .a 1.0))
+        (let gap 12.0)
+        (let (mut cx) x)
+        (if (Kami.bit md 2)
+          (do
+            (if draw
+              (do
+                (Paint.rrect cv cx (- y 9.0) 9.0 9.0 4.5 red)
+                (let _r (Paint.text cv (.at c) Ui.mono (+ cx 13.0) y 11.0 red "REC"))
+                ())
+              ())
+            (set cx (+ cx (+ (+ 13.0 (Ui.width c Ui.mono 11.0 "REC")) gap))))
+          ())
+        (if (Kami.bit md 3)
+          (do
+            (if draw (do (let _c (Paint.text cv (.at c) Ui.mono cx y 11.0 fg "CPU 12%")) ()) ())
+            (set cx (+ cx (+ (Ui.width c Ui.mono 11.0 "CPU 12%") gap))))
+          ())
+        (if (Kami.bit md 4)
+          (do
+            (if draw
+              (do
+                (Paint.rect cv cx (- y 4.0) 3.0 4.0 fg)
+                (Paint.rect cv (+ cx 5.0) (- y 7.0) 3.0 7.0 fg)
+                (Paint.rect cv (+ cx 10.0) (- y 10.0) 3.0 10.0 fg))
+              ())
+            (set cx (+ cx (+ 13.0 gap))))
+          ())
+        (if (Kami.bit md 5)
+          (do
+            (if draw
+              (do
+                (Paint.rect cv cx (- y 7.0) 4.0 5.0 fg)
+                (Paint.line cv (+ cx 4.0) (- y 7.0) (+ cx 9.0) (- y 11.0) 1.6 fg)
+                (Paint.line cv (+ cx 4.0) (- y 2.0) (+ cx 9.0) (+ y 2.0) 1.6 fg)
+                (Paint.line cv (+ cx 9.0) (- y 11.0) (+ cx 9.0) (+ y 2.0) 1.6 fg)
+                (let _v (Paint.text cv (.at c) Ui.mono (+ cx 14.0) y 11.0 fg "60%"))
+                ())
+              ())
+            (set cx (+ cx (+ (+ 14.0 (Ui.width c Ui.mono 11.0 "60%")) gap))))
+          ())
+        (if (&& (Std.Bool.not (== (.bat c) "")) (Kami.bit md 6))
+          (do
+            (let cap
+              (Disp.clampi (Disp.int (Std.Array.at (Std.String.split (.bat c) (~on "|")) 0)) 0 100))
+            (if draw
+              (do
+                (Paint.rframe cv cx (- y 10.0) 22.0 11.0 2.0 1.4 fg)
+                (Paint.rect cv (+ cx 22.0) (- y 7.0) 2.0 5.0 fg)
+                (Paint.rect
+                  cv
+                  (+ cx 2.0)
+                  (- y 8.0)
+                  (* 18.0 (/ (Std.Float.from_int cap) 100.0))
+                  7.0
+                  fg)
+                (let _b
+                  (Paint.text
+                    cv
+                    (.at c)
+                    Ui.mono
+                    (+ cx 29.0)
+                    y
+                    11.0
+                    fg
+                    (Std.String.join [(Std.Int.to_string cap) "%"] (~sep ""))))
+                ())
+              ())
+            (set cx (+ cx (+ (+ 29.0 (Ui.width c Ui.mono 11.0 "100%")) gap))))
+          ())
+        (if (> cx x) (- (- cx x) gap) 0.0)))
+
+    (fn desk09
+      (doc "Page 9 on a machine with no battery: the lock screen, full page, and a note that the battery pages are hidden.")
+      ((c Ui.Ctx)) (returns Unit) (effects) (errors)
+      (do
+        (let p (.pal c))
+        (let st (.st c))
+        (let m Ui.margin)
+        (let x (+ m 16.0))
+        (Ui.title c 118.0 "Lock Screen")
+        (let y0 (Ui.card c m 146.0 680.0 480.0 "LOCK SCREEN STYLE" "hyprlock"))
+        (let y1 (Ui.pills c x y0 ["Hanko Seal" "Paper Fold" "Plain Sumi"] (.lock st) 1500))
+        (let pw2 646.0)
+        (let ph2 340.0)
+        (Paint.rrect
+          (.cv c)
+          x
+          y1
+          pw2
+          ph2
+          8.0
+          (match (.lock st)
+            (0 (.card p))
+            (1 (.paper p))
+            (_ (.ink p))))
+        (match (.lock st)
+          (0
+            (do
+              (Paint.rframe
+                (.cv c)
+                (- (+ x (* 0.5 pw2)) 70.0)
+                (+ y1 100.0)
+                140.0
+                140.0
+                14.0
+                6.0
+                (.red p))
+              (let _a
+                (Paint.text_center
+                  (.cv c)
+                  (.at c)
+                  Ui.bold
+                  (+ x (* 0.5 pw2))
+                  (+ y1 186.0)
+                  46.0
+                  (.red p)
+                  "ORI"))
+              ()))
+          (1
+            (do
+              (Paint.line (.cv c) x y1 (+ x pw2) (+ y1 ph2) 1.2 (.faint p))
+              (Paint.line (.cv c) (+ x pw2) y1 x (+ y1 ph2) 1.2 (.faint p))))
+          (_
+            (do
+              (let _b
+                (Paint.text_center
+                  (.cv c)
+                  (.at c)
+                  Ui.ital
+                  (+ x (* 0.5 pw2))
+                  (+ y1 196.0)
+                  60.0
+                  (.paper p)
+                  "15:42"))
+              ())))
+        (let y2 (Ui.card c m 644.0 680.0 100.0 "POWER" "mains"))
+        (Ui.body c x (+ y2 24.0) "No battery here, so the battery pages are hidden.")))
+
+    (fn desk10
+      (doc "Page 10 on a machine with no battery: motion, without the pause on battery.")
+      ((c Ui.Ctx)) (returns Unit) (effects) (errors)
+      (do
+        (let st (.st c))
+        (let m Ui.margin)
+        (let x (+ m 16.0))
+        (Ui.title c 118.0 "Motion")
+        (let y2 (Ui.card c m 146.0 680.0 170.0 "PAGE MOTION" "live · animations"))
+        (let y3 (Ui.pills c x y2 ["Linear" "Paper Ease" "Spring"] (.curve st) 2400))
+        (Ui.toggle c x y3 "Reduced motion (fast page turns)" (.reduced st) 900))))
 
   (module Geo
     (doc "Vectors, camera, and mesh emission. One shared 3D space: spine on the z axis at x = 0, y up, reader at +z.")
@@ -3589,7 +3852,8 @@
         (.dprev String)
         (.ddead Std.Float)
         (.dsec Int)
-        (.bat String)))
+        (.bat String)
+        (.quit Bool)))
 
     (type SlotOut
       (doc "A painted page: its render pass, hit regions and vertex buffer.")
@@ -3732,7 +3996,8 @@
           .dprev ""
           .ddead 0.0
           .dsec 0
-          .bat "")))
+          .bat ""
+          .quit false)))
 
     (fn tex
       (doc "Page texture for a slot.")
@@ -3831,6 +4096,7 @@
       ((a A) (code Int)) (returns A) (effects) (errors)
       (match code
         (1100 (go a 1))
+        (1199 (with a .quit true))
         (1101 (go a 0))
         (1102 (go a (+ (.t a) 1)))
         (1103 (go a (- (.t a) 1)))
@@ -3845,7 +4111,7 @@
               (with a .st (Kami.apply (.st a) code) .dirty true))))))
 
     (fn click
-      (doc "Cast the pointer ray onto whichever page surface is under it; a chapter tab on the fore-edge turns straight to that chapter.")
+      (doc "Cast the pointer ray onto whichever page surface is under it and press the control there; a chapter tab on the fore-edge turns straight to that chapter. A click anywhere else does nothing.")
       ((a A) (x Std.Float) (y Std.Float)) (returns A) (effects) (errors)
       (if (>= (.leaf a) 0)
         a
@@ -3880,7 +4146,7 @@
                             BinderHinge3D.spine_art
                             (* (- 1.0 BinderHinge3D.spine_art) (/ (.x p) BinderHinge3D.bw))))
                         (* th (/ (+ (.z p) bz) BinderHinge3D.bh))))
-                    (if (>= code 0) (press a 0 0 code x y) (go a 1)))
+                    (if (>= code 0) (press a 0 0 code x y) a))
                   a))
               (do
                 (let yr (+ bt (* (Std.Float.from_int (.right lay)) lt)))
@@ -3896,7 +4162,7 @@
                         (Std.Array.at (.hits a) (.right_slot lay))
                         (* tw (/ (.x pr) BinderHinge3D.pw))
                         (* th (/ (+ (.z pr) hz) BinderHinge3D.ph))))
-                    (if (>= code 0) (press a (.right_slot lay) 1 code x y) (go a (+ (.t a) 1))))
+                    (if (>= code 0) (press a (.right_slot lay) 1 code x y) a))
                   (do
                     (let yl (+ bt (* (Std.Float.from_int (.left lay)) lt)))
                     (let pl0 (Geo.hit_plane_y (.cam a) d yl))
@@ -3914,7 +4180,7 @@
                             (Std.Array.at (.hits a) slot)
                             (* tw (/ (+ (.x pl) BinderHinge3D.pw) BinderHinge3D.pw))
                             (* th (/ (+ (.z pl) hz) BinderHinge3D.ph))))
-                        (if (>= code 0) (press a slot 2 code x y) (go a (- (.t a) 1))))
+                        (if (>= code 0) (press a slot 2 code x y) a))
                       a)))))))))
 
     (fn draw
@@ -4202,7 +4468,7 @@
           (Std.Window.Phase.Leave (with a .inside false .drag 0)))))
 
     (fn cursor_mesh
-      (doc "The book's own pointer: a small ink arrow facing the camera where the pointer meets the page, kept a constant size on screen.")
+      (doc "The book's own pointer: a small pen facing the camera, its nib where the pointer meets the page, kept a constant size on screen.")
       ((cam Geo.Cam) (a A)) (returns Std.Bytes) (effects) (errors)
       (do
         (let nx (- (* 2.0 (/ (.mx a) (Std.Float.from_int (.w a)))) 1.0))
@@ -4211,7 +4477,7 @@
         (let back (Geo.sub (.eye cam) hit))
         (let dist (Std.Float.sqrt (Geo.dot back back)))
         (let p (Geo.add hit (Geo.scale back 0.05)))
-        (let s (* 0.016 dist))
+        (let s (* 0.024 dist))
         (let r (Geo.scale (.r cam) (* 0.8 s)))
         (let dn (Geo.scale (.u cam) (- 0.0 s)))
         (let bf (Std.Bytes.Buf.new))
@@ -4454,7 +4720,7 @@
         (Std.Gpu.close s)))
 
     (fn on_key
-      (doc "Keyboard: arrows/space turn, Home/End jump, Esc closes then quits.")
+      (doc "Keyboard: arrows/space turn, Home/End jump, Esc or q quits.")
       ((a Book.A) (k Std.Window.Key)) (returns (Std.Window.Step Book.A)) (effects) (errors)
       (do
         (let next
@@ -4475,10 +4741,7 @@
             (Std.Window.Step .state (Book.go a 0) .control Std.Window.Control.Continue))
           (Std.Window.Key.End
             (Std.Window.Step .state (Book.go a 7) .control Std.Window.Control.Continue))
-          (Std.Window.Key.Escape
-            (if (&& (== (.t a) 0) (< (.leaf a) 0))
-              (Std.Window.Step .state a .control Std.Window.Control.Exit)
-              (Std.Window.Step .state (Book.go a 0) .control Std.Window.Control.Continue)))
+          (Std.Window.Key.Escape (Std.Window.Step .state a .control Std.Window.Control.Exit))
           ((Std.Window.Key.Char c)
             (if (== (Std.Char.code c) 113)
               (Std.Window.Step .state a .control Std.Window.Control.Exit)
@@ -4522,9 +4785,11 @@
             ((Std.Window.Event.Frame .dt dt .width w .height h ..)
               (Std.Window.Step .state (Book.frame a dt w h) .control Std.Window.Control.Continue))
             ((Std.Window.Event.Pointer .phase ph .x x .y y .button b ..)
-              (Std.Window.Step
-                .state (Book.pointer a ph x y b)
-                .control Std.Window.Control.Continue))
+              (do
+                (let a2 (Book.pointer a ph x y b))
+                (Std.Window.Step
+                  .state a2
+                  .control (if (.quit a2) Std.Window.Control.Exit Std.Window.Control.Continue))))
             ((Std.Window.Event.Key .key k .phase kp ..)
               (if (matches kp Std.Window.KeyPhase.Up)
                 (Std.Window.Step .state a .control Std.Window.Control.Continue)
@@ -4586,7 +4851,7 @@
             0.0
             1600
             1000))
-        (let clicked (Book.click posed x y))
+        (let clicked (with (Book.click posed x y) .mx x .my y .inside true))
         (let drawn (Book.frame clicked 0.0 1600 1000))
         (Std.Gpu.save_png (.s (.g drawn)) (Std.String.join [dir "/" name ".png"] (~sep "")))
         drawn))
