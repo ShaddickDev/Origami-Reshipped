@@ -1,0 +1,12 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Origami
+GenericName=Book of Aesthetics
+Comment=A 3D book of desktop settings that floats on your desktop
+Exec=origami-open
+Icon=origami
+Terminal=false
+Categories=Settings;DesktopSettings;
+Keywords=book;aesthetics;settings;gaps;theme;hyprland;omarchy;kami;
+StartupNotify=false

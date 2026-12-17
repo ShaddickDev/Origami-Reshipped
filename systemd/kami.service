@@ -1,0 +1,15 @@
+[Unit]
+Description=kami — apply Origami book settings to Hyprland
+Documentation=file://%h/Work/Origami/README.md
+# Not a daemon: kami.path starts this once each time the book saves its settings.
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/kami apply
+# kami writes only $XDG_RUNTIME_DIR/kami (tmpfs) and talks to Hyprland's socket.
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=%t/kami
+PrivateTmp=yes
+NoNewPrivileges=yes
+MemoryMax=32M

@@ -1,0 +1,13 @@
+[Unit]
+Description=Watch Origami's saved settings and run kami when they change
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Path]
+PathChanged=%t/kami/state.ship
+MakeDirectory=yes
+DirectoryMode=0700
+Unit=kami.service
+
+[Install]
+WantedBy=graphical-session.target

@@ -1,0 +1,170 @@
+# Origami — The Book of Aesthetics (prototype 0.1)
+
+A 3D hardcover book you can open on your Omarchy desktop. It is written in Ship-Lang and
+rendered with Ship's own Vulkan runtime (`Std.Gpu` + `Std.Window`, through Wayland).
+
+![closed](docs/shots/01-closed.png)
+![turning](docs/shots/04-turn-early.png)
+
+## Install it as an app
+
+> **Building needs:** Ship nightly, plus the patched copy of Ship's GPU runtime in
+> `~/.local/share/origami-xdg/ship` (premultiplied-alpha swapchain, wlr-layer-shell surface,
+> input region, handle reuse, hidden system cursor; see "On the desktop, not in a window").
+> That patched runtime is Ship's code and **is not included in this repo**. Without it the
+> book still builds with stock `ship build`, but it opens as an ordinary opaque window.
+
+```bash
+cd ~/Work/Origami
+./install.sh
+```
+
+This builds the app and installs:
+- `origami`, `kami` and the `origami-open` launcher in `~/.local/bin`;
+- the icon;
+- a launcher entry in `~/.local/share/applications/origami.desktop`;
+- kami's systemd units in `~/.config/systemd/user`.
+
+Open **Origami** from Omarchy's app launcher (`Super + Space`, then type "origami"). The book has no window, so opening Origami again closes it. You can also press `Esc` twice, or `q`. Run `./install.sh` again after changing the code.
+
+To uninstall:
+```bash
+systemctl --user disable --now kami.path
+rm ~/.local/bin/{origami,kami,origami-open} ~/.local/share/applications/origami.desktop ~/.local/share/icons/hicolor/scalable/apps/origami.svg ~/.config/systemd/user/kami.{path,service}
+```
+
+## Run it from the workspace
+
+```bash
+cd ~/Work/Origami
+./build.sh
+./bin/origami
+```
+
+| Input | Does |
+|---|---|
+| Click the cover / **Open ↗** | Swing the cover open on the spine hinge |
+| Click a page margin, `→` `Space` `PgDn` | Next leaf (10-strip paper turn) |
+| Click a left page margin, `←` `PgUp` | Previous leaf |
+| Click red-ink controls | Dispatch an action to kami state; the whole book repaints live |
+| `Home` / `End` | Cover / colophon |
+| `Esc` | Close the cover, then quit · `q` quits |
+
+`./bin/origami --shot DIR` renders the test poses in `docs/shots/` offscreen.
+That includes a scripted 3D click on "Try" for Aizome on p. 05.
+
+## On the desktop, not in a window
+
+The book is a **Wayland layer surface** (wlr-layer-shell), not a window: it covers the
+monitor transparently, above your windows, and only the book's own outline takes the
+mouse. Everywhere else, clicks and scrolling go straight to the desktop and apps
+underneath. It casts a soft, offset shadow onto whatever is behind it, so it reads as
+lifted off the desktop. Keyboard focus only moves to the book after you click it.
+
+- `ORIGAMI_LAYER=bottom ./bin/origami` puts it under your windows (on the wallpaper);
+  `overlay` puts it above everything. The default is `top`.
+- `ORIGAMI_WINDOW=1 ./bin/origami` opens it as an ordinary frameless window instead
+  (the Hyprland rule for `origami` at the end of `~/.config/hypr/hyprland.lua` serves this mode).
+
+This needs a **patched copy of Ship's GPU runtime** in `~/.local/share/origami-xdg/ship`
+(your normal Ship install is untouched), which `build.sh` builds against. The patch:
+premultiplied-alpha swapchain, the layer surface, an input region the book sets every
+frame through `Surface.input` (`apps/book/surface_bridge.c`), app_id `origami`, and reuse
+of freed GPU handles (stock Ship fails after 1024 creates, which the animated cover hit
+within seconds).
+
+## Sticky notes that work, and the book's own cursor
+
+- **Sticky 03 (p. 02)** has draggable ink sliders for outer gap, inner gap and corner
+  radius. Dragging previews the change on your live desktop straight away, by talking to
+  Hyprland's own IPC socket from Ship (`Hypr` module, `Std.Net.Unix`). Nothing is written to
+  `~/.config`; `hyprctl reload` puts your saved values back. Offscreen `--shot` renders
+  never touch Hyprland.
+- **Cursor:** over the book the system pointer is hidden and the book draws its own
+  vermilion ink arrow in the 3D scene, so it sits on the paper with everything else.
+
+## kami, applying the book's settings (systemd, on save only)
+
+`bin/kami` is a second Ship program in the same codebase (`KamiD.kami`). **It is not a daemon.** It runs only when the book saves changed settings:
+
+1. The book saves `$XDG_RUNTIME_DIR/kami/state.ship` (tmpfs, never `~/.config`), but only when a setting has actually changed, and for a slider only when you let go of it. Turning pages or leaving the book open saves nothing.
+2. `kami.path`, a systemd path unit, notices the save and starts `kami.service` once.
+3. kami compares the saved settings with `applied.ship`, its record of what it last applied, and sends only the differences to Hyprland. Then it updates the record and exits.
+
+```bash
+systemctl --user status kami.path   # the watcher; on with the graphical session
+kami status                         # bin/kami status: what was last applied
+kami get                            # the saved settings
+kami apply                          # apply now, by hand
+journalctl --user -u kami           # one entry per save
+systemctl --user disable --now kami.path   # stop applying; the book still saves
+```
+
+The units are `systemd/kami.path` and `systemd/kami.service`. `install.sh` copies them into `~/.config/systemd/user/`, and the service runs `~/.local/bin/kami`. The service runs sandboxed: the filesystem is read-only except kami's own runtime directory, there are no new privileges, and it is capped at `MemoryMax=32M`.
+
+### What kami actions
+
+| Book setting | Where | What kami does on Hyprland (in RAM) |
+|---|---|---|
+| Outer gap, inner gap, corner radius | p. 02 sticky, p. 04 | `general.gaps_out`, `general.gaps_in`, `decoration.rounding` |
+| Tiling / Scrolling / Floating | p. 02 | `o.workspace_mode` on the focused workspace, the same call Omarchy's layout toggle makes (not saved) |
+| Snap (Off vs. the rest) | p. 02 | `general.snap.enabled` |
+| Focus follows mouse | p. 02 | `input.follow_mouse` |
+| Matte / Frosted / Liquid | p. 04 | blur on or off; active and inactive opacity 1/1, 1/0.92, 0.9/0.82 |
+| Reduced motion | p. 10 | `animations.enabled` |
+| Worn paper stock | p. 05 | window border colours from the stock's red and faint inks |
+
+Monitor position and scale, the bar and its modules, the drawers, plugins, spotlight, the flyout, favourites, battery and lock styles are **recorded but not actioned**. Applying them would mean changing your monitors or writing Omarchy's shell config, so p. 01 says "preview only". kami only sends what changed since `applied.ship`, so if you change something outside the book, kami won't notice it. `hyprctl reload` restores everything.
+
+Hyprland changes stay in RAM; `hyprctl reload` puts your config values back.
+
+## What is real in this prototype
+
+- **Pure Ship rendering path.** Pages, glyph atlas and scene are built in Ship. Fonts are
+  rasterized by `Std.Font` from the system TTFs, and drawn by Ship's Vulkan runtime.
+  Shaders are WGSL strings held in Ship (`Shaders.page`, `Shaders.scene`).
+- **One shared 3D space.** The spine sits on the z axis at x = 0. The cover is a rigid board
+  rotating on the hinge axis. Page blocks have real thickness that moves leaf by leaf.
+- **10-strip paper turn** (`BinderHinge3D.solve_real_paper_turn`). The strips are chained
+  from the spine, and the fore-edge leads, so the sheet curls. UVs are locked per strip, so
+  the printed text bends with the paper. Front and back are separate textures, picked by
+  facing.
+- **All 16 page faces stay mounted** as GPU textures. Pages never go blank while turning.
+- **Two-ink system** (blue = information, red = action), sticky notes 01–03, four paper
+  stocks, light/dark, and the colophon with the single signature.
+- **Click picking in 3D.** A camera ray hits the page plane, the hit is mapped to page
+  pixels, then to the widget's hit region.
+- **kami state.** Every action goes through `Kami.apply`. The state is persisted as Ship
+  s-expressions to `$XDG_RUNTIME_DIR/kami/state.ship` (tmpfs; `~/.config` is never touched).
+- **Real readouts on p. 11.** The book discovers installed Omarchy plugins from
+  `~/.config/omarchy/plugins`, and shows its own measured RSS from `/proc/self/statm`.
+
+## Not done yet (honest gaps)
+
+- **Only Hyprland settings are applied.** The bar, modules, monitors and other shell settings are
+  recorded on purpose and never applied (see "What kami actions").
+- **Memory is far over target.** The book measured **~110 MiB RSS** in the window. That is
+  the Vulkan driver plus 16 page textures. kami itself takes about 3 MiB and runs only for a moment after each save.
+- **Idle CPU is about 12–19%.** The scene redraws every vsync frame, and the cover redraws
+  its rotating prism each frame.
+- **Layer-shell lives in a patched runtime**, not upstream Ship; a Ship nightly update won't carry it.
+- **Some controls are only shown.** The AI prompter, hotkey deck and spotlight are drawn,
+  but they don't do anything yet.
+- **The colophon credits follow the master plan** (`teej_tv`, Omarchy, Luke Shaddick). The
+  Gemini guide says `teej_dv` / `dhh` / `LukeTBG`, so confirm which is right.
+
+## Code map (`apps/book`, a Ship CAD codebase; edit with `ship edit`, not a text editor)
+
+| Module | Role |
+|---|---|
+| `Origami` | entry: fonts, plugin discovery, window or `--shot` |
+| `Book` | GPU resources, frame loop, turn animation, ray picking |
+| `BinderHinge3D` | boards, page blocks, cover hinge, 10-strip solver |
+| `Geo` | vectors, camera, mesh emission |
+| `Pages` | content of the cover, endpapers, contents, pp. 01–12 |
+| `Ui` | ink widgets: pills, toggles, steppers, sticky notes, swatches |
+| `Paint` / `Ink` | 2D page painter and the glyph atlas |
+| `Theme` | the four paper stocks |
+| `Kami` | state, actions (`apply`) and encoding |
+| `Sys` | env, files, RSS, state persistence |
+| `Shaders` | WGSL for the page painter and the 3D scene |

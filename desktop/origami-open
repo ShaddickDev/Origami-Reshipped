@@ -1,0 +1,4 @@
+#!/bin/sh
+# Open Origami, or close it if it is already on the desktop (it has no window to close).
+pkill -x origami && exit 0
+exec "$HOME/.local/bin/origami" "$@"

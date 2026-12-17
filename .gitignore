@@ -1,0 +1,7 @@
+.ship/
+*.ship-bundle.lock
+# build output
+bin/
+# live captures of the author's desktop (show private app windows)
+docs/shots/11-live-window-hyprland.png
+docs/shots/12-layer-on-desktop.png
