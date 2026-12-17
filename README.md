@@ -5,6 +5,7 @@ rendered with Ship's own Vulkan runtime (`Std.Gpu` + `Std.Window`, through Wayla
 
 ![closed](docs/shots/01-closed.png)
 ![turning](docs/shots/04-turn-early.png)
+![display matrix](docs/shots/17-display-matrix.png)
 
 ## Install it as an app
 
@@ -50,7 +51,7 @@ cd ~/Work/Origami
 | `Home` / `End` | Cover / colophon |
 | `Esc` | Close the cover, then quit · `q` quits |
 
-`./bin/origami --shot DIR` renders the test poses in `docs/shots/` offscreen, and writes `DIR/audit.txt`. The audit clicks every control on every spread through the real 3D path (it projects each control's centre to the screen, then ray-casts the click back) and checks that the right thing happens. The latest run passed all 91 controls.
+`./bin/origami --shot DIR` renders the test poses in `docs/shots/` offscreen, and writes `DIR/audit.txt`. The audit clicks every control on every spread through the real 3D path (it projects each control's centre to the screen, then ray-casts the click back) and checks that the right thing happens. The latest run passed all 102 controls.
 That includes a scripted 3D click on "Try" for Aizome on p. 05.
 
 ## On the desktop, not in a window
@@ -106,6 +107,19 @@ The units are `systemd/kami.path` and `systemd/kami.service`. `install.sh` copie
 
 Every right-hand page has a **KAMI** switch in its footer, and the kami card on p. 11 has another. With it off, the book still saves your settings, but kami doesn't touch the desktop: it starts, sees the switch is off, and exits. When you switch it back on, kami applies everything that changed while it was off.
 
+### The display matrix (p. 01)
+
+When the book opens, it asks Hyprland for your displays (`monitors`), so p. 01 shows the real ones, never sample data.
+- **The matrix.** Each display is drawn as a paper tile on a grid, to scale, where it sits: its mode divided by its scale, turned on its side for 90° and 270°.
+- **Arranging.** Drag a tile to move that display. As in ShaddickDev/Origami's DisplayArranger, it lands touching a side of another display, slides along it, and lines up with its edges when they come close. It never overlaps another display. The layout is then shifted so it starts at 0,0.
+- **Mode.** Click a tile to select it, then pick:
+  - a resolution (Hyprland's preferred one first), which picks its fastest refresh rate;
+  - a refresh rate, one per whole Hz;
+  - a scale, from 1× to 3×; only the steps that give whole logical pixels are shown (`Disp.whole`);
+  - a rotation of 0°, 90°, 180° or 270°.
+- **Keep or revert.** kami applies each change live. The book then asks "Keep these display settings?" and puts the old layout back after 12 s unless you click **Keep**. A revert is applied without asking again.
+- **Nothing is saved.** Changes stay in Hyprland's RAM; `monitors.lua` is never written, and `hyprctl reload` restores it.
+
 ### What kami actions
 
 | Book setting | Where | What kami does on Hyprland (in RAM) |
@@ -117,8 +131,9 @@ Every right-hand page has a **KAMI** switch in its footer, and the kami card on 
 | Matte / Frosted / Liquid | p. 04 | blur on or off; active and inactive opacity 1/1, 1/0.92, 0.9/0.82 |
 | Reduced motion | p. 10 | `animations.enabled` |
 | Worn paper stock | p. 05 | window border colours from the stock's red and faint inks |
+| Display matrix: position, resolution, refresh, scale, rotation | p. 01 | `hl.monitor` for each display that changed, the same call Omarchy's scaling command makes (not saved) |
 
-Monitor position and scale, the bar and its modules, the drawers, plugins, spotlight, the flyout, favourites, battery and lock styles are **recorded but not actioned**. Applying them would mean changing your monitors or writing Omarchy's shell config, so p. 01 says "preview only". kami only sends what changed since `applied.ship`, so if you change something outside the book, kami won't notice it. `hyprctl reload` restores everything.
+The bar and its modules, the drawers, plugins, spotlight, the flyout, favourites, battery and lock styles are **recorded but not actioned**. Applying them would mean writing Omarchy's shell config. kami only sends what changed since `applied.ship`, so if you change something outside the book, kami won't notice it. `hyprctl reload` restores everything.
 
 Hyprland changes stay in RAM; `hyprctl reload` puts your config values back.
 
@@ -129,6 +144,10 @@ Hyprland changes stay in RAM; `hyprctl reload` puts your config values back.
   Shaders are WGSL strings held in Ship (`Shaders.page`, `Shaders.scene`).
 - **One shared 3D space.** The spine sits on the z axis at x = 0. The cover is a rigid board
   rotating on the hinge axis. Page blocks have real thickness that moves leaf by leaf.
+- **A bound book.** Resting pages curl down into the gutter (`BinderHinge3D.sag`), and their
+  head, tail and fore-edges follow the curl. The book has a rounded leather spine that flattens
+  as the cover opens, red headbands, a satin ribbon bookmark and a deeper gutter shadow.
+  Clicks and slider drags ray-cast onto the curled surface (`Book.curl_hit`).
 - **10-strip paper turn** (`BinderHinge3D.solve_real_paper_turn`). The strips are chained
   from the spine, and the fore-edge leads, so the sheet curls. UVs are locked per strip, so
   the printed text bends with the paper. Front and back are separate textures, picked by
@@ -145,7 +164,7 @@ Hyprland changes stay in RAM; `hyprctl reload` puts your config values back.
 
 ## Not done yet (honest gaps)
 
-- **Only Hyprland settings are applied.** The bar, modules, monitors and other shell settings are
+- **Only Hyprland settings are applied.** The bar, modules and other shell settings are
   recorded on purpose and never applied (see "What kami actions").
 - **Memory is far over target.** The book measured **~110 MiB RSS** in the window. That is
   the Vulkan driver plus 16 page textures. kami itself takes about 3 MiB and runs only for a moment after each save.
@@ -163,7 +182,8 @@ Hyprland changes stay in RAM; `hyprctl reload` puts your config values back.
 |---|---|
 | `Origami` | entry: fonts, plugin discovery, window or `--shot` |
 | `Book` | GPU resources, frame loop, turn animation, ray picking |
-| `BinderHinge3D` | boards, page blocks, cover hinge, 10-strip solver |
+| `BinderHinge3D` | boards, curled page blocks, spine, headbands, ribbon, cover hinge, 10-strip solver |
+| `Disp` | display matrix: parse `hyprctl monitors`, layout spec, whole-pixel scales, snapping, `hl.monitor` |
 | `Geo` | vectors, camera, mesh emission |
 | `Pages` | content of the cover, endpapers, contents, pp. 01–12 |
 | `Ui` | ink widgets: pills, toggles, steppers, sticky notes, swatches |

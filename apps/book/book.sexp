@@ -482,7 +482,7 @@
 
     (let scene
       (doc "Book scene (kind 6 is the book's own vermilion ink cursor): two-sided paper with UV-locked front/back textures, leather, page edges, no desk: a premultiplied shadow cast onto the desktop behind, offset and blurred so the book reads as lifted off it.")
-      "struct U { r0: vec4<f32>, r1: vec4<f32>, r2: vec4<f32>, r3: vec4<f32>, light: vec4<f32>, leather: vec4<f32>, paper: vec4<f32>, desk: vec4<f32>, edge: vec4<f32>, book: vec4<f32> };\n@group(0) @binding(0) var<uniform> u: U;\n@group(0) @binding(1) var tfront: texture_2d<f32>;\n@group(0) @binding(2) var tback: texture_2d<f32>;\n@group(0) @binding(3) var samp: sampler;\nstruct VIn { @location(0) p: vec3<f32>, @location(1) n: vec3<f32>, @location(2) uv: vec2<f32>, @location(3) k: f32 };\nstruct VOut { @builtin(position) pos: vec4<f32>, @location(0) wp: vec3<f32>, @location(1) n: vec3<f32>, @location(2) uv: vec2<f32>, @location(3) k: f32 };\nstruct FIn { @builtin(position) pos: vec4<f32>, @builtin(front_facing) ff: bool, @location(0) wp: vec3<f32>, @location(1) n: vec3<f32>, @location(2) uv: vec2<f32>, @location(3) k: f32 };\nfn hash2(p: vec2<f32>) -> f32 { return fract(sin(dot(p, vec2<f32>(127.1, 311.7))) * 43758.5453); }\nfn vnoise(p: vec2<f32>) -> f32 {\n  let i = floor(p); let f = fract(p); let w = f * f * (vec2<f32>(3.0, 3.0) - 2.0 * f);\n  return mix(mix(hash2(i), hash2(i + vec2<f32>(1.0, 0.0)), w.x), mix(hash2(i + vec2<f32>(0.0, 1.0)), hash2(i + vec2<f32>(1.0, 1.0)), w.x), w.y);\n}\nfn sd_tri(p: vec2<f32>, p0: vec2<f32>, p1: vec2<f32>, p2: vec2<f32>) -> f32 {\n  let e0 = p1 - p0; let e1 = p2 - p1; let e2 = p0 - p2;\n  let v0 = p - p0; let v1 = p - p1; let v2 = p - p2;\n  let pq0 = v0 - e0 * clamp(dot(v0, e0) / dot(e0, e0), 0.0, 1.0);\n  let pq1 = v1 - e1 * clamp(dot(v1, e1) / dot(e1, e1), 0.0, 1.0);\n  let pq2 = v2 - e2 * clamp(dot(v2, e2) / dot(e2, e2), 0.0, 1.0);\n  let s = sign(e0.x * e2.y - e0.y * e2.x);\n  let d = min(min(vec2<f32>(dot(pq0, pq0), s * (v0.x * e0.y - v0.y * e0.x)), vec2<f32>(dot(pq1, pq1), s * (v1.x * e1.y - v1.y * e1.x))), vec2<f32>(dot(pq2, pq2), s * (v2.x * e2.y - v2.y * e2.x)));\n  return -sqrt(d.x) * sign(d.y);\n}\nfn tap4(t: texture_2d<f32>, uv: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>) -> vec4<f32> {\n  return 0.25 * (textureSample(t, samp, uv - 0.125 * dx - 0.375 * dy) + textureSample(t, samp, uv + 0.375 * dx - 0.125 * dy) + textureSample(t, samp, uv + 0.125 * dx + 0.375 * dy) + textureSample(t, samp, uv - 0.375 * dx + 0.125 * dy));\n}\n@vertex fn vs_main(v: VIn) -> VOut {\n  var o: VOut;\n  let p = vec4<f32>(v.p, 1.0);\n  o.pos = vec4<f32>(dot(u.r0, p), dot(u.r1, p), dot(u.r2, p), dot(u.r3, p));\n  o.wp = v.p; o.n = v.n; o.uv = v.uv; o.k = v.k;\n  return o;\n}\n@fragment fn fs_main(i: FIn) -> @location(0) vec4<f32> {\n  let dx = dpdx(i.uv); let dy = dpdy(i.uv);\n  let fa = tap4(tfront, i.uv, dx, dy);\n  let fb = tap4(tback, vec2<f32>(1.0 - i.uv.x, i.uv.y), vec2<f32>(-dx.x, dx.y), vec2<f32>(-dy.x, dy.y));\n  let fc = tap4(tback, i.uv, dx, dy);\n  if (i.k > 5.5) {\n    let q = vec2<f32>(i.uv.x * 0.8, i.uv.y);\n    let d = sd_tri(q, vec2<f32>(0.04, 0.04), vec2<f32>(0.04, 0.9), vec2<f32>(0.64, 0.64));\n    if (d > 0.06) { discard; }\n    var col = vec3<f32>(0.62, 0.05, 0.02);\n    if (d > -0.02) { col = u.paper.rgb; }\n    if (d > 0.035) { col = vec3<f32>(0.04, 0.03, 0.03); }\n    return vec4<f32>(col, 1.0);\n  }\n  var n = normalize(i.n);\n  let up_side = !i.ff;\n  if (!up_side) { n = -n; }\n  let l = normalize(u.light.xyz);\n  let dif = max(dot(n, l), 0.0);\n  var base = vec3<f32>(1.0, 0.0, 1.0);\n  var spec = 0.0;\n  var amb = 0.46;\n  var kd = 0.68;\n  if (i.k < 0.5) {\n    if (up_side) { base = fa.rgb; } else { base = fb.rgb; }\n    amb = 0.84; kd = 0.2;\n  } else if (i.k < 1.5) {\n    let q = i.wp.xz * 90.0;\n    base = u.leather.rgb * (0.8 + 0.3 * vnoise(q) + 0.1 * hash2(q));\n    let h = normalize(l + normalize(vec3<f32>(0.0, 3.0, 2.5) - i.wp));\n    spec = pow(max(dot(n, h), 0.0), 24.0) * 0.18;\n  } else if (i.k < 2.5) {\n    let s = fract(i.wp.y * 700.0 + vnoise(i.wp.xz * 40.0) * 0.6);\n    base = u.edge.rgb * (0.86 + 0.14 * smoothstep(0.2, 0.8, s));\n  } else if (i.k < 3.5) {\n    let dx = max(max(u.book.x - i.wp.x, i.wp.x - u.book.y), 0.0);\n    let dz = max(max(u.book.z - i.wp.z, i.wp.z - u.book.w), 0.0);\n    let contact = 0.30 * exp(-sqrt(dx * dx + dz * dz) * 30.0);\n    let q = i.wp.xz - vec2<f32>(0.05, 0.11);\n    let ex = max(max(u.book.x + 0.03 - q.x, q.x - u.book.y + 0.03), 0.0);\n    let ez = max(max(u.book.z + 0.03 - q.y, q.y - u.book.w + 0.03), 0.0);\n    let e = sqrt(ex * ex + ez * ez);\n    let lifted = 0.55 * exp(-e * 7.5);\n    let sh = 1.0 - (1.0 - contact) * (1.0 - lifted) + (hash2(i.pos.xy) - 0.5) / 255.0;\n    if (sh < 0.006) { discard; }\n    return vec4<f32>(0.0, 0.0, 0.0, sh);\n  } else if (i.k < 4.5) {\n    base = fa.rgb; amb = 0.84; kd = 0.2;\n  } else {\n    base = fc.rgb; amb = 0.84; kd = 0.2;\n  }\n  var gutter = 1.0;\n  if (i.k < 0.5 || (i.k > 3.5 && i.k < 4.5)) { gutter = 1.0 - 0.16 * exp(-abs(i.wp.x) * 22.0); }\n  let lit = base * (amb + kd * dif) * gutter + vec3<f32>(spec, spec, spec);\n  return vec4<f32>(lit, 1.0);\n}"))
+      "struct U { r0: vec4<f32>, r1: vec4<f32>, r2: vec4<f32>, r3: vec4<f32>, light: vec4<f32>, leather: vec4<f32>, paper: vec4<f32>, desk: vec4<f32>, edge: vec4<f32>, book: vec4<f32> };\n@group(0) @binding(0) var<uniform> u: U;\n@group(0) @binding(1) var tfront: texture_2d<f32>;\n@group(0) @binding(2) var tback: texture_2d<f32>;\n@group(0) @binding(3) var samp: sampler;\nstruct VIn { @location(0) p: vec3<f32>, @location(1) n: vec3<f32>, @location(2) uv: vec2<f32>, @location(3) k: f32 };\nstruct VOut { @builtin(position) pos: vec4<f32>, @location(0) wp: vec3<f32>, @location(1) n: vec3<f32>, @location(2) uv: vec2<f32>, @location(3) k: f32 };\nstruct FIn { @builtin(position) pos: vec4<f32>, @builtin(front_facing) ff: bool, @location(0) wp: vec3<f32>, @location(1) n: vec3<f32>, @location(2) uv: vec2<f32>, @location(3) k: f32 };\nfn hash2(p: vec2<f32>) -> f32 { return fract(sin(dot(p, vec2<f32>(127.1, 311.7))) * 43758.5453); }\nfn vnoise(p: vec2<f32>) -> f32 {\n  let i = floor(p); let f = fract(p); let w = f * f * (vec2<f32>(3.0, 3.0) - 2.0 * f);\n  return mix(mix(hash2(i), hash2(i + vec2<f32>(1.0, 0.0)), w.x), mix(hash2(i + vec2<f32>(0.0, 1.0)), hash2(i + vec2<f32>(1.0, 1.0)), w.x), w.y);\n}\nfn sd_tri(p: vec2<f32>, p0: vec2<f32>, p1: vec2<f32>, p2: vec2<f32>) -> f32 {\n  let e0 = p1 - p0; let e1 = p2 - p1; let e2 = p0 - p2;\n  let v0 = p - p0; let v1 = p - p1; let v2 = p - p2;\n  let pq0 = v0 - e0 * clamp(dot(v0, e0) / dot(e0, e0), 0.0, 1.0);\n  let pq1 = v1 - e1 * clamp(dot(v1, e1) / dot(e1, e1), 0.0, 1.0);\n  let pq2 = v2 - e2 * clamp(dot(v2, e2) / dot(e2, e2), 0.0, 1.0);\n  let s = sign(e0.x * e2.y - e0.y * e2.x);\n  let d = min(min(vec2<f32>(dot(pq0, pq0), s * (v0.x * e0.y - v0.y * e0.x)), vec2<f32>(dot(pq1, pq1), s * (v1.x * e1.y - v1.y * e1.x))), vec2<f32>(dot(pq2, pq2), s * (v2.x * e2.y - v2.y * e2.x)));\n  return -sqrt(d.x) * sign(d.y);\n}\nfn tap4(t: texture_2d<f32>, uv: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>) -> vec4<f32> {\n  return 0.25 * (textureSample(t, samp, uv - 0.125 * dx - 0.375 * dy) + textureSample(t, samp, uv + 0.375 * dx - 0.125 * dy) + textureSample(t, samp, uv + 0.125 * dx + 0.375 * dy) + textureSample(t, samp, uv - 0.375 * dx + 0.125 * dy));\n}\n@vertex fn vs_main(v: VIn) -> VOut {\n  var o: VOut;\n  let p = vec4<f32>(v.p, 1.0);\n  o.pos = vec4<f32>(dot(u.r0, p), dot(u.r1, p), dot(u.r2, p), dot(u.r3, p));\n  o.wp = v.p; o.n = v.n; o.uv = v.uv; o.k = v.k;\n  return o;\n}\n@fragment fn fs_main(i: FIn) -> @location(0) vec4<f32> {\n  let dx = dpdx(i.uv); let dy = dpdy(i.uv);\n  let fa = tap4(tfront, i.uv, dx, dy);\n  let fb = tap4(tback, vec2<f32>(1.0 - i.uv.x, i.uv.y), vec2<f32>(-dx.x, dx.y), vec2<f32>(-dy.x, dy.y));\n  let fc = tap4(tback, i.uv, dx, dy);\n  if (i.k > 5.5 && i.k < 6.5) {\n    let q = vec2<f32>(i.uv.x * 0.8, i.uv.y);\n    let d = sd_tri(q, vec2<f32>(0.04, 0.04), vec2<f32>(0.04, 0.9), vec2<f32>(0.64, 0.64));\n    if (d > 0.06) { discard; }\n    var col = vec3<f32>(0.62, 0.05, 0.02);\n    if (d > -0.02) { col = u.paper.rgb; }\n    if (d > 0.035) { col = vec3<f32>(0.04, 0.03, 0.03); }\n    return vec4<f32>(col, 1.0);\n  }\n  var n = normalize(i.n);\n  let up_side = !i.ff;\n  if (!up_side) { n = -n; }\n  let l = normalize(u.light.xyz);\n  let dif = max(dot(n, l), 0.0);\n  var base = vec3<f32>(1.0, 0.0, 1.0);\n  var spec = 0.0;\n  var amb = 0.46;\n  var kd = 0.68;\n  if (i.k < 0.5) {\n    if (up_side) { base = fa.rgb; } else { base = fb.rgb; }\n    amb = 0.84; kd = 0.2;\n  } else if (i.k < 1.5) {\n    let q = i.wp.xz * 90.0;\n    base = u.leather.rgb * (0.8 + 0.3 * vnoise(q) + 0.1 * hash2(q));\n    let h = normalize(l + normalize(vec3<f32>(0.0, 3.0, 2.5) - i.wp));\n    spec = pow(max(dot(n, h), 0.0), 24.0) * 0.18;\n  } else if (i.k < 2.5) {\n    let s = fract(i.wp.y * 700.0 + vnoise(i.wp.xz * 40.0) * 0.6);\n    base = u.edge.rgb * (0.86 + 0.14 * smoothstep(0.2, 0.8, s));\n  } else if (i.k < 3.5) {\n    let dx = max(max(u.book.x - i.wp.x, i.wp.x - u.book.y), 0.0);\n    let dz = max(max(u.book.z - i.wp.z, i.wp.z - u.book.w), 0.0);\n    let contact = 0.30 * exp(-sqrt(dx * dx + dz * dz) * 30.0);\n    let q = i.wp.xz - vec2<f32>(0.05, 0.11);\n    let ex = max(max(u.book.x + 0.03 - q.x, q.x - u.book.y + 0.03), 0.0);\n    let ez = max(max(u.book.z + 0.03 - q.y, q.y - u.book.w + 0.03), 0.0);\n    let e = sqrt(ex * ex + ez * ez);\n    let lifted = 0.55 * exp(-e * 7.5);\n    let sh = 1.0 - (1.0 - contact) * (1.0 - lifted) + (hash2(i.pos.xy) - 0.5) / 255.0;\n    if (sh < 0.006) { discard; }\n    return vec4<f32>(0.0, 0.0, 0.0, sh);\n  } else if (i.k > 6.5) {\n    base = vec3<f32>(0.6, 0.07, 0.04) * (0.86 + 0.14 * sin(i.uv.x * 60.0 + i.wp.z * 30.0));\n    let hs = normalize(l + normalize(vec3<f32>(0.0, 3.0, 2.5) - i.wp));\n    spec = pow(max(dot(n, hs), 0.0), 18.0) * 0.3;\n    amb = 0.55;\n  } else if (i.k < 4.5) {\n    base = fa.rgb; amb = 0.84; kd = 0.2;\n  } else {\n    base = fc.rgb; amb = 0.84; kd = 0.2;\n  }\n  var gutter = 1.0;\n  if (i.k < 0.5 || (i.k > 3.5 && i.k < 4.5)) { gutter = 1.0 - 0.3 * exp(-abs(i.wp.x) * 26.0); }\n  let lit = base * (amb + kd * dif) * gutter + vec3<f32>(spec, spec, spec);\n  return vec4<f32>(lit, 1.0);\n}"))
 
   (module Theme
     (doc "The four Origami paper stocks: leather, paper, card, two fountain-pen inks and the sticky-note colours.")
@@ -620,7 +620,9 @@
         (.flyout Int)
         (.curve Int)
         (.events Int)
-        (.kami Bool)))
+        (.kami Bool)
+        (.dsel Int)
+        (.disp String)))
 
     (let initial
       (doc "Factory state.")
@@ -650,7 +652,9 @@
         .flyout 0
         .curve 1
         .events 0
-        .kami true))
+        .kami true
+        .dsel 0
+        .disp ""))
 
     (fn bit
       (doc "Is bit i set in mask?")
@@ -761,6 +765,8 @@
             (i "curve" (.curve s))
             (i "events" (.events s))
             (b "kami" (.kami s))
+            (i "dsel" (.dsel s))
+            (Std.String.join [" (disp " (if (== (.disp s) "") "-" (.disp s)) ")\n"] (~sep ""))
             ")\n"
           ]
           (~sep ""))))
@@ -823,6 +829,7 @@
                   ("flyout" (with s .flyout v))
                   ("curve" (with s .curve v))
                   ("events" (with s .events v))
+                  ("dsel" (with s .dsel (clampi v 0 9)))
                   (_ s)))
               (if (&& pair (|| (== raw "true") (== raw "false")))
                 (set s
@@ -835,6 +842,8 @@
                     ("kami" (with s .kami b))
                     (_ s)))
                 ()))
+            (if (&& pair (== k "disp")) (set s (with s .disp (if (== raw "-") "" raw))) ())
+            (if (&& pair (== k "disp")) (set s (with s .disp (if (== raw "-") "" raw))) ())
             (set i (+ i (if pair 2 1)))))
         s))
 
@@ -860,7 +869,10 @@
         (.found (Std.Array String))
         (.keys (Std.Array String))
         (.rss_kb Int)
-        (.time Std.Float)))
+        (.time Std.Float)
+        (.mons (Std.Array Disp.Mon))
+        (.dfit String)
+        (.dleft Int)))
 
     (let serif (doc "Body face.") 0)
     (let ital (doc "Display italic face, the pen hand.") 1)
@@ -1151,7 +1163,7 @@
       (returns Unit) (effects) (errors)
       (do
         (let p (.pal c))
-        (let _l (txt c mono x (+ y 16.0) 18.0 (.ink p) label))
+        (let _l (txt c mono x (+ y 16.0) 18.0 (on_note c) label))
         (let _v
           (Paint.text_right
             (.cv c)
@@ -1160,11 +1172,11 @@
             (+ x w)
             (+ y 16.0)
             18.0
-            (.blue p)
+            (Paint.rgb 28 58 138)
             (Std.String.join [(ifs v) unit] (~sep ""))))
         (let f (/ (Std.Float.from_int (- v lo)) (Std.Float.from_int (if (> hi lo) (- hi lo) 1))))
         (let ty (+ y 36.0))
-        (Paint.rect (.cv c) x (- ty 3.0) w 6.0 (Paint.alpha (.ink p) 0.14))
+        (Paint.rect (.cv c) x (- ty 3.0) w 6.0 (Paint.alpha (on_note c) 0.16))
         (Paint.rect (.cv c) x (- ty 3.0) (* w f) 6.0 (.red p))
         (let kx (+ x (* w f)))
         (Paint.rect (.cv c) (- kx 11.0) (- ty 11.0) 22.0 22.0 (.red p))
@@ -1506,52 +1518,175 @@
       (if (< n 10) (cat ["0" (Std.Int.to_string n)]) (Std.Int.to_string n)))
 
     (fn p01
-      (doc "Monitor arrangement, resolution, fullscreen.")
+      (doc "The display matrix: every connected display drawn to scale where it sits on a grid, dragged to rearrange (snapping edge to edge), and the selected one's resolution, refresh rate, whole-pixel scale and rotation. kami applies each change live; the book then asks to keep it and reverts after 12 s.")
       ((c Ui.Ctx)) (returns Unit) (effects) (errors)
       (do
         (let p (.pal c))
         (let st (.st c))
         (let m Ui.margin)
         (let x (+ m 16.0))
+        (let cv (.cv c))
         (Ui.title c 118.0 "Display")
-        (let y0 (Ui.card c m 146.0 680.0 418.0 "MONITOR ARRANGEMENT" "preview only"))
-        (let ox 294.0)
-        (let oy 296.0)
-        (Paint.rrect (.cv c) ox oy 180.0 104.0 6.0 (Paint.alpha (.blue p) 0.08))
-        (Paint.rframe (.cv c) ox oy 180.0 104.0 6.0 2.0 (.blue p))
-        (let _a (Ui.txt c Ui.mono (+ ox 12.0) (+ oy 26.0) 13.0 (.blue p) "eDP-1 · 100%"))
-        (let sx
-          (match (.dock st)
-            (0 304.0)
-            (1 304.0)
-            (2 104.0)
-            (_ 504.0)))
-        (let sy
-          (match (.dock st)
-            (0 (- y0 2.0))
-            (1 412.0)
-            (_ 304.0)))
-        (Paint.rrect (.cv c) sx sy 160.0 90.0 6.0 (Paint.alpha (.red p) 0.08))
-        (Paint.rframe (.cv c) sx sy 160.0 90.0 6.0 2.0 (.red p))
-        (let _b (Ui.txt c Ui.mono (+ sx 12.0) (+ sy 26.0) 13.0 (.red p) "DP-2"))
-        (let _y (Ui.pills c x 512.0 ["TOP" "BOTTOM" "LEFT" "RIGHT"] (.dock st) 1600))
-        (let y1 (Ui.card c m 580.0 680.0 160.0 "RESOLUTION & SCALING" "eDP-1"))
-        (let y2 (Ui.pills c x y1 ["1.0x" "1.25x" "1.5x"] (.scale st) 700))
-        (Ui.note
-          c
-          x
-          (+ y2 8.0)
-          (cat
-            [
-              "2880×1800 @ 120 Hz · scale "
-              (match (.scale st)
-                (0 "1.0 → 2880×1800")
-                (1 "1.25 → 2304×1440")
-                (_ "1.5 → 1920×1200"))
-            ]))
-        (let y3 (Ui.card c m 756.0 680.0 140.0 "FULLSCREEN" "SUPER + F"))
-        (Ui.toggle c x y3 "Fullscreen the focused window" (.fullscreen st) 1700)
-        (Ui.note c x (+ y3 66.0) "bezel preset · hairline 1px")))
+        (let outs (Disp.layout (.disp st) (.mons c)))
+        (let n (Std.Array.len outs))
+        (let _c1
+          (Ui.card
+            c
+            m
+            146.0
+            680.0
+            350.0
+            "DISPLAY MATRIX"
+            (if (.kami st)
+              (cat [(Std.Int.to_string n) (if (== n 1) " display · live" " displays · live")])
+              "kami off · preview")))
+        (Paint.rrect cv Disp.bx Disp.by Disp.bw Disp.bh 6.0 (Paint.alpha (.ink p) 0.035))
+        (let (mut gx) (+ Disp.bx 24.0))
+        (while (< gx (+ Disp.bx Disp.bw))
+          (do
+            (Paint.rect cv gx Disp.by 1.0 Disp.bh (Paint.alpha (.blue p) 0.12))
+            (set gx (+ gx 24.0))))
+        (let (mut gy) (+ Disp.by 24.0))
+        (while (< gy (+ Disp.by Disp.bh))
+          (do
+            (Paint.rect cv Disp.bx gy Disp.bw 1.0 (Paint.alpha (.blue p) 0.12))
+            (set gy (+ gy 24.0))))
+        (let fit (Disp.fit (Disp.layout (.dfit c) (.mons c))))
+        (let ox (Std.Array.at fit 0))
+        (let oy (Std.Array.at fit 1))
+        (let k (Std.Array.at fit 2))
+        (let sel (Disp.clampi (.dsel st) 0 (if (> n 0) (- n 1) 0)))
+        (let (mut j) 0)
+        (for (o outs)
+          (do
+            (let s (Disp.size o))
+            (let tx (+ ox (* k (Std.Float.from_int (.x o)))))
+            (let ty (+ oy (* k (Std.Float.from_int (.y o)))))
+            (let tw (* k (Std.Float.from_int (Std.Array.at s 0))))
+            (let th (* k (Std.Float.from_int (Std.Array.at s 1))))
+            (let on (== j sel))
+            (let ink (if on (.red p) (.blue p)))
+            (Paint.rrect
+              cv
+              (+ tx 2.0)
+              (+ ty 2.0)
+              (- tw 4.0)
+              (- th 4.0)
+              5.0
+              (Paint.mix (.paper p) ink 0.12))
+            (Paint.rframe cv (+ tx 2.0) (+ ty 2.0) (- tw 4.0) (- th 4.0) 5.0 (if on 3.0 1.5) ink)
+            (let si (Disp.step_of (.sc o)))
+            (let _a (Ui.txt c Ui.mono (+ tx 12.0) (+ ty 28.0) 16.0 ink (.name o)))
+            (let _b
+              (Ui.txt
+                c
+                Ui.mono
+                (+ tx 12.0)
+                (+ ty 50.0)
+                14.0
+                (.ink p)
+                (cat [(Std.Int.to_string (.w o)) "×" (Std.Int.to_string (.h o))])))
+            (let _d
+              (Ui.txt
+                c
+                Ui.mono
+                (+ tx 12.0)
+                (+ ty 70.0)
+                14.0
+                (.ink p)
+                (cat
+                  [
+                    (Std.Int.to_string (Disp.round (Disp.num (.hz o))))
+                    " Hz · "
+                    (if (< si 0) (.sc o) (Std.Array.at Disp.scale_labels si))
+                  ])))
+            (let _r
+              (if (> (.tf o) 0)
+                (Ui.txt
+                  c
+                  Ui.mono
+                  (+ tx 12.0)
+                  (+ ty 90.0)
+                  14.0
+                  ink
+                  (cat [(Std.Int.to_string (* 90 (.tf o))) "°"]))
+                0.0))
+            (Ui.hit c tx ty tw th (+ 2700 j))
+            (set j (+ j 1))))
+        (if (== n 0)
+          (Ui.note c (+ Disp.bx 24.0) (+ Disp.by 120.0) "Hyprland reported no displays.")
+          ())
+        (Ui.note c x 470.0 "Drag a display to move it; it snaps edge to edge.")
+        (if (== n 0)
+          ()
+          (do
+            (let o (Std.Array.at outs sel))
+            (let modes (Disp.modes_of (.mons c) (.name o)))
+            (let res (cat [(Std.Int.to_string (.w o)) "x" (Std.Int.to_string (.h o))]))
+            (let yc
+              (Ui.card c m 512.0 680.0 372.0 (cat [(.name o) " · MODE"]) "whole-pixel scales"))
+            (let lx x)
+            (let px (+ x 128.0))
+            (let lab
+              (fn ((y Std.Float) (s String)) (Ui.txt c Ui.mono lx (+ y 26.0) 14.0 (.ink p) s)))
+            (let rs (Disp.resolutions modes))
+            (let rl (Std.Array.Buf.new))
+            (let (mut rsel) -1)
+            (let (mut i) 0)
+            (for (r rs)
+              (do
+                (Std.Array.Buf.push rl (Std.String.replace r (~from "x") (~to "×")))
+                (if (== r res) (set rsel i) ())
+                (set i (+ i 1))))
+            (let _l1 (lab yc "RESOLUTION"))
+            (let y2 (Ui.pills c px yc (Std.Array.Buf.freeze rl) rsel 2800))
+            (let hs (Disp.rates modes res))
+            (let hl (Std.Array.Buf.new))
+            (let (mut hsel) -1)
+            (set i 0)
+            (for (h hs)
+              (do
+                (Std.Array.Buf.push hl (cat [(Std.Int.to_string (Disp.round (Disp.num h))) " Hz"]))
+                (if (== (Disp.round (Disp.num h)) (Disp.round (Disp.num (.hz o)))) (set hsel i) ())
+                (set i (+ i 1))))
+            (let _l2 (lab y2 "REFRESH"))
+            (let y3 (Ui.pills c px y2 (Std.Array.Buf.freeze hl) hsel 2900))
+            (let _l3 (lab y3 "SCALE"))
+            (let cur (Disp.step_of (.sc o)))
+            (let (mut sx) px)
+            (let (mut sy) y3)
+            (set i 0)
+            (for (l Disp.scale_labels)
+              (do
+                (if (Disp.whole (.w o) (.h o) i)
+                  (do
+                    (let w (+ (Ui.width c Ui.mono 17.0 l) 28.0))
+                    (if (> (+ sx w) (- Ui.pw (+ m 16.0))) (do (set sx px) (set sy (+ sy 48.0))) ())
+                    (let _w (Ui.pill c sx sy l (== i cur) (+ 3000 i)))
+                    (set sx (+ sx (+ w 8.0))))
+                  ())
+                (set i (+ i 1))))
+            (let y4 (+ sy 54.0))
+            (let _l4 (lab y4 "ROTATION"))
+            (let _y5 (Ui.pills c px y4 ["0°" "90°" "180°" "270°"] (.tf o) 3100))
+            ()))
+        (if (> (.dleft c) 0)
+          (do
+            (Paint.rrect cv m 896.0 680.0 56.0 8.0 (Paint.mix (.paper p) (.red p) 0.16))
+            (Paint.rframe cv m 896.0 680.0 56.0 8.0 2.0 (.red p))
+            (let _k
+              (Ui.txt
+                c
+                Ui.mono
+                x
+                930.0
+                16.0
+                (.ink p)
+                (cat ["Keep these display settings? " (Std.Int.to_string (.dleft c)) " s"])))
+            (let _p1 (Ui.pill c 520.0 905.0 "Keep" true 3200))
+            (let _p2 (Ui.pill c 606.0 905.0 "Revert" false 3201))
+            ())
+          (Ui.note c x 926.0 "Live through kami, in RAM; hyprctl reload restores."))))
 
     (fn p02
       (doc "Tiling, snapping, focus, and the live gaps sticky.")
@@ -2415,7 +2550,7 @@
     (let bw (doc "Board width.") 1.05)
     (let bh (doc "Board height.") 1.44)
     (let bt (doc "Board thickness.") 0.03)
-    (let lt (doc "Leaf thickness.") 0.011)
+    (let lt (doc "Leaf thickness.") 0.014)
     (let leaves (doc "Page leaves between the boards.") 7)
     (let strips (doc "Strips per turning sheet.") 10)
     (let lag (doc "How far the fore-edge leads the spine side during a turn.") 0.7)
@@ -2506,14 +2641,19 @@
         (Geo.box_sides base -0.03 -0.001 bz0 0.03 (* 0.6 bt) bz1 1.0 true)
         (let hr (* (Std.Float.from_int (.right lay)) lt))
         (let hl (* (Std.Float.from_int (.left lay)) lt))
-        (if (> (.right lay) 0) (Geo.box_sides base 0.006 bt z0 pw (+ bt hr) z1 2.0 false) ())
-        (if (> (.left lay) 0)
-          (Geo.box_sides base (- 0.0 pw) bt z0 -0.006 (+ bt hl) z1 2.0 false)
+        (if (> (.right lay) 0) (ribbon base (+ bt hr) hr z0 z1) ())
+        (if (&& (> (.cover_a lay) (* 0.5 pi)) (&& (> (.right lay) 0) (> (.left lay) 0)))
+          (do
+            (let hb (+ bt (- (if (> hr hl) hr hl) 0.03)))
+            (let ht (if (< hb (+ bt 0.006)) (+ bt 0.006) hb))
+            (Geo.box_sides base -0.016 bt (- z0 0.007) 0.016 ht (+ z0 0.004) 7.0 true)
+            (Geo.box_sides base -0.016 bt (- z1 0.004) 0.016 ht (+ z1 0.007) 7.0 true))
           ())
+        (spine base (/ (.cover_a lay) pi) (+ htot (* 2.0 bt)) bz0 bz1)
         (let right (Std.Bytes.Buf.new))
-        (if (> (.right lay) 0) (Geo.top right 0.006 pw (+ bt hr) z0 z1 0.006 1.0 4.0) ())
+        (if (> (.right lay) 0) (page_block right 1.0 bt (+ bt hr) z0 z1 0.006 1.0) ())
         (let left (Std.Bytes.Buf.new))
-        (if (> (.left lay) 0) (Geo.top left (- 0.0 pw) -0.006 (+ bt hl) z0 z1 0.0 0.994 4.0) ())
+        (if (> (.left lay) 0) (page_block left -1.0 bt (+ bt hl) z0 z1 0.0 0.994) ())
         (let cover (Std.Bytes.Buf.new))
         (let a (.cover_a lay))
         (let ya (+ bt (* 0.5 htot)))
@@ -2629,7 +2769,244 @@
             (Geo.vert bf pd n0 s0 1.0 0.0)
             (set px nx)
             (set py ny)
-            (set j (+ j 1)))))))
+            (set j (+ j 1))))))
+
+    (fn sag
+      (doc "How far a resting page sinks into the gutter at distance x from the spine, for a stack of height h: the paper curls down into the binding over the first fifth of the page, like a real open book. A thin stack dips less, so a page never sinks into the board.")
+      ((x Std.Float) (h Std.Float)) (returns Std.Float) (effects) (errors)
+      (do
+        (let g 0.2)
+        (let s (/ (Std.Float.abs x) g))
+        (let depth (* 0.045 (if (< (+ h 0.012) 0.045) (/ (+ h 0.012) 0.045) 1.0)))
+        (if (>= s 1.0) 0.0 (* depth (* (- 1.0 s) (- 1.0 s))))))
+
+    (fn page_block
+      (doc "A resting stack of pages on one side of the spine: a top face that curls down into the gutter (UV-locked, kind 4), and head, tail and fore-edge faces that follow that curve (kind 2, the striped page edges). side is 1.0 for the right-hand stack, -1.0 for the left.")
+      ((bf Std.Bytes.Buf)
+        (side Std.Float)
+        (y0 Std.Float)
+        (y1 Std.Float)
+        (z0 Std.Float)
+        (z1 Std.Float)
+        (u0 Std.Float)
+        (u1 Std.Float))
+      (returns Unit) (effects) (errors)
+      (do
+        (let n 24)
+        (let x_in 0.006)
+        (let (mut i) 0)
+        (while (< i n)
+          (do
+            (let fa (/ (Std.Float.from_int i) (Std.Float.from_int n)))
+            (let fb (/ (Std.Float.from_int (+ i 1)) (Std.Float.from_int n)))
+            (let da (+ x_in (* fa (- pw x_in))))
+            (let db (+ x_in (* fb (- pw x_in))))
+            (let ya (- y1 (sag da (- y1 y0))))
+            (let yb (- y1 (sag db (- y1 y0))))
+            (let xa (* side da))
+            (let xb (* side db))
+            (let ua (if (> side 0.0) (+ u0 (* fa (- u1 u0))) (- u1 (* fa (- u1 u0)))))
+            (let ub (if (> side 0.0) (+ u0 (* fb (- u1 u0))) (- u1 (* fb (- u1 u0)))))
+            (let slope (/ (- yb ya) (- db da)))
+            (let nl (Std.Float.sqrt (+ 1.0 (* slope slope))))
+            (let nrm (Geo.v (/ (* (- 0.0 slope) side) nl) (/ 1.0 nl) 0.0))
+            (if (> side 0.0)
+              (Geo.quad
+                bf
+                (Geo.v xa ya z0)
+                (Geo.v xb yb z0)
+                (Geo.v xb yb z1)
+                (Geo.v xa ya z1)
+                nrm
+                ua
+                0.0
+                ub
+                1.0
+                4.0)
+              (Geo.quad
+                bf
+                (Geo.v xb yb z0)
+                (Geo.v xa ya z0)
+                (Geo.v xa ya z1)
+                (Geo.v xb yb z1)
+                nrm
+                ub
+                0.0
+                ua
+                1.0
+                4.0))
+            (if (> side 0.0)
+              (do
+                (Geo.quad
+                  bf
+                  (Geo.v xa ya z1)
+                  (Geo.v xb yb z1)
+                  (Geo.v xb y0 z1)
+                  (Geo.v xa y0 z1)
+                  (Geo.v 0.0 0.0 1.0)
+                  0.0
+                  0.0
+                  1.0
+                  1.0
+                  2.0)
+                (Geo.quad
+                  bf
+                  (Geo.v xb yb z0)
+                  (Geo.v xa ya z0)
+                  (Geo.v xa y0 z0)
+                  (Geo.v xb y0 z0)
+                  (Geo.v 0.0 0.0 -1.0)
+                  0.0
+                  0.0
+                  1.0
+                  1.0
+                  2.0))
+              (do
+                (Geo.quad
+                  bf
+                  (Geo.v xb yb z1)
+                  (Geo.v xa ya z1)
+                  (Geo.v xa y0 z1)
+                  (Geo.v xb y0 z1)
+                  (Geo.v 0.0 0.0 1.0)
+                  0.0
+                  0.0
+                  1.0
+                  1.0
+                  2.0)
+                (Geo.quad
+                  bf
+                  (Geo.v xa ya z0)
+                  (Geo.v xb yb z0)
+                  (Geo.v xb y0 z0)
+                  (Geo.v xa y0 z0)
+                  (Geo.v 0.0 0.0 -1.0)
+                  0.0
+                  0.0
+                  1.0
+                  1.0
+                  2.0)))
+            (set i (+ i 1))))
+        (let xf (* side pw))
+        (if (> side 0.0)
+          (Geo.quad
+            bf
+            (Geo.v xf y1 z1)
+            (Geo.v xf y1 z0)
+            (Geo.v xf y0 z0)
+            (Geo.v xf y0 z1)
+            (Geo.v 1.0 0.0 0.0)
+            0.0
+            0.0
+            1.0
+            1.0
+            2.0)
+          (Geo.quad
+            bf
+            (Geo.v xf y1 z0)
+            (Geo.v xf y1 z1)
+            (Geo.v xf y0 z1)
+            (Geo.v xf y0 z0)
+            (Geo.v -1.0 0.0 0.0)
+            0.0
+            0.0
+            1.0
+            1.0
+            2.0))))
+
+    (fn spine
+      (doc "The rounded leather spine on the binding edge (kind 1). It bulges out fully when the book is shut and flattens away as the cover opens, so it never pokes through the gutter of an open book.")
+      ((bf Std.Bytes.Buf) (open Std.Float) (thick Std.Float) (z0 Std.Float) (z1 Std.Float))
+      (returns Unit) (effects) (errors)
+      (do
+        (let r (* 0.5 thick))
+        (let bulge (* r (* 0.9 (- 1.0 open))))
+        (if (< bulge 0.002)
+          ()
+          (do
+            (let n 12)
+            (let (mut i) 0)
+            (while (< i n)
+              (do
+                (let aa (+ (* 0.5 pi) (* pi (/ (Std.Float.from_int i) (Std.Float.from_int n)))))
+                (let ab
+                  (+ (* 0.5 pi) (* pi (/ (Std.Float.from_int (+ i 1)) (Std.Float.from_int n)))))
+                (let pa (Geo.v (* bulge (Std.Float.cos aa)) (+ r (* r (Std.Float.sin aa))) 0.0))
+                (let pb (Geo.v (* bulge (Std.Float.cos ab)) (+ r (* r (Std.Float.sin ab))) 0.0))
+                (let nm
+                  (Geo.v (Std.Float.cos (* 0.5 (+ aa ab))) (Std.Float.sin (* 0.5 (+ aa ab))) 0.0))
+                (Geo.quad
+                  bf
+                  (Geo.v (.x pa) (.y pa) z1)
+                  (Geo.v (.x pb) (.y pb) z1)
+                  (Geo.v (.x pb) (.y pb) z0)
+                  (Geo.v (.x pa) (.y pa) z0)
+                  nm
+                  0.0
+                  0.0
+                  1.0
+                  1.0
+                  1.0)
+                (Geo.quad
+                  bf
+                  (Geo.v 0.0 r z1)
+                  (Geo.v (.x pa) (.y pa) z1)
+                  (Geo.v (.x pb) (.y pb) z1)
+                  (Geo.v 0.0 r z1)
+                  (Geo.v 0.0 0.0 1.0)
+                  0.0
+                  0.0
+                  1.0
+                  1.0
+                  1.0)
+                (set i (+ i 1))))))))
+
+    (fn ribbon
+      (doc "The satin bookmark (kind 7): it runs from the head of the spine down the right-hand page near the gutter, then out past the tail and hangs over the edge.")
+      ((bf Std.Bytes.Buf) (y Std.Float) (h Std.Float) (z0 Std.Float) (z1 Std.Float))
+      (returns Unit) (effects) (errors)
+      (do
+        (let xa 0.016)
+        (let xb 0.04)
+        (let ya (+ (- y (sag xa h)) 0.0025))
+        (let yb (+ (- y (sag xb h)) 0.0025))
+        (let up (Geo.v 0.0 1.0 0.0))
+        (Geo.quad
+          bf
+          (Geo.v xa ya (- z0 0.01))
+          (Geo.v xb yb (- z0 0.01))
+          (Geo.v xb yb (+ z1 0.02))
+          (Geo.v xa ya (+ z1 0.02))
+          up
+          0.0
+          0.0
+          1.0
+          1.0
+          7.0)
+        (Geo.quad
+          bf
+          (Geo.v xa ya (+ z1 0.02))
+          (Geo.v xb yb (+ z1 0.02))
+          (Geo.v (+ xb 0.012) (- yb 0.07) (+ z1 0.075))
+          (Geo.v (+ xa 0.012) (- ya 0.07) (+ z1 0.075))
+          (Geo.v 0.0 0.6 0.8)
+          0.0
+          0.0
+          1.0
+          1.0
+          7.0)
+        (Geo.quad
+          bf
+          (Geo.v (+ xa 0.012) (- ya 0.07) (+ z1 0.075))
+          (Geo.v (+ xb 0.012) (- yb 0.07) (+ z1 0.075))
+          (Geo.v (+ xb 0.03) (- yb 0.16) (+ z1 0.09))
+          (Geo.v (+ xa 0.022) (- ya 0.15) (+ z1 0.09))
+          (Geo.v 0.0 0.2 1.0)
+          0.0
+          0.0
+          1.0
+          1.0
+          7.0))))
 
   (module Sys
     (doc "Host reads that never fail the book: environment, files, plugin discovery, live RSS.")
@@ -2804,7 +3181,14 @@
         (.my Std.Float)
         (.inside Bool)
         (.drag Int)
-        (.dside Int)))
+        (.dside Int)
+        (.mons (Std.Array Disp.Mon))
+        (.dgrab String)
+        (.dgx Std.Float)
+        (.dgy Std.Float)
+        (.dprev String)
+        (.ddead Std.Float)
+        (.dsec Int)))
 
     (type SlotOut
       (doc "A painted page: its render pass, hit regions and vertex buffer.")
@@ -2939,7 +3323,14 @@
           .my 0.0
           .inside false
           .drag 0
-          .dside 0)))
+          .dside 0
+          .mons Disp.sample
+          .dgrab ""
+          .dgx 0.0
+          .dgy 0.0
+          .dprev ""
+          .ddead 0.0
+          .dsec 0)))
 
     (fn tex
       (doc "Page texture for a slot.")
@@ -2962,7 +3353,10 @@
             .found (.found a)
             .keys (.keys a)
             .rss_kb (.rss a)
-            .time (.time a)))
+            .time (.time a)
+            .mons (.mons a)
+            .dfit (if (&& (>= (.drag a) 2700) (<= (.drag a) 2709)) (.dgrab a) (.disp (.st a)))
+            .dleft (if (== (.dprev a) "") 0 (.dsec a))))
         (Pages.paint c slot)
         (let data (Std.Bytes.Buf.freeze (.buf cv)))
         (let vb
@@ -3038,10 +3432,14 @@
         (1102 (go a (+ (.t a) 1)))
         (1103 (go a (- (.t a) 1)))
         (1105 (go a 4))
+        (3200 (keep a))
+        (3201 (revert a))
         (_
-          (if (&& (>= code 1111) (<= code 1116))
-            (go a (+ (- code 1111) 2))
-            (with a .st (Kami.apply (.st a) code) .dirty true)))))
+          (if (&& (>= code 2700) (<= code 3199))
+            (with a .st (Disp.act (.st a) (.mons a) code) .dirty true)
+            (if (&& (>= code 1111) (<= code 1116))
+              (go a (+ (- code 1111) 2))
+              (with a .st (Kami.apply (.st a) code) .dirty true))))))
 
     (fn click
       (doc "Cast the pointer ray onto whichever page surface is under it.")
@@ -3076,7 +3474,9 @@
                 a))
             (do
               (let yr (+ bt (* (Std.Float.from_int (.right lay)) lt)))
-              (let pr (Geo.hit_plane_y (.cam a) d yr))
+              (let pr0 (Geo.hit_plane_y (.cam a) d yr))
+              (let pr1 (Geo.hit_plane_y (.cam a) d (- yr (BinderHinge3D.sag (.x pr0) (- yr bt)))))
+              (let pr (Geo.hit_plane_y (.cam a) d (- yr (BinderHinge3D.sag (.x pr1) (- yr bt)))))
               (if (&&
                   (> (.x pr) 0.0)
                   (&& (<= (.x pr) BinderHinge3D.pw) (<= (Std.Float.abs (.z pr)) hz)))
@@ -3089,7 +3489,11 @@
                   (if (>= code 0) (press a (.right_slot lay) 1 code x y) (go a (+ (.t a) 1))))
                 (do
                   (let yl (+ bt (* (Std.Float.from_int (.left lay)) lt)))
-                  (let pl (Geo.hit_plane_y (.cam a) d yl))
+                  (let pl0 (Geo.hit_plane_y (.cam a) d yl))
+                  (let pl1
+                    (Geo.hit_plane_y (.cam a) d (- yl (BinderHinge3D.sag (.x pl0) (- yl bt)))))
+                  (let pl
+                    (Geo.hit_plane_y (.cam a) d (- yl (BinderHinge3D.sag (.x pl1) (- yl bt)))))
                   (if (&&
                       (< (.x pl) 0.0)
                       (&& (>= (.x pl) (- 0.0 BinderHinge3D.pw)) (<= (Std.Float.abs (.z pl)) hz)))
@@ -3142,7 +3546,7 @@
       (effects Std.Gpu.Service Std.Files.Read.Service Std.Files.Write.Service Std.Net.Unix.Service)
       (errors (:gpu_error String) :surface_lost)
       (do
-        (let a1 (commit (step (with a0 .time (+ (.time a0) dt) .w w .h h) dt)))
+        (let a1 (tick (commit (step (with a0 .time (+ (.time a0) dt) .w w .h h) dt))))
         (let lay (layout a1))
         (let pal (Theme.stock (.stock (.st a1))))
         (let passes (Std.Array.Buf.new))
@@ -3330,14 +3734,14 @@
             (*
               Ui.pw
               (/
-                (.x (Geo.hit_plane_y (.cam a) d (+ bt (* (Std.Float.from_int (.right lay)) lt))))
+                (.x (curl_hit (.cam a) d (+ bt (* (Std.Float.from_int (.right lay)) lt))))
                 BinderHinge3D.pw)))
           (_
             (*
               Ui.pw
               (/
                 (+
-                  (.x (Geo.hit_plane_y (.cam a) d (+ bt (* (Std.Float.from_int (.left lay)) lt))))
+                  (.x (curl_hit (.cam a) d (+ bt (* (Std.Float.from_int (.left lay)) lt))))
                   BinderHinge3D.pw)
                 BinderHinge3D.pw))))))
 
@@ -3346,17 +3750,19 @@
       ((a A) (sx Std.Float) (sy Std.Float)) (returns A) (effects) (errors)
       (if (<= (.drag a) 0)
         a
-        (do
-          (let side (/ (.dside a) 100))
-          (let slot (- (.dside a) (* side 100)))
-          (let px (page_x a side sx sy))
-          (let (mut tx) 0.0)
-          (let (mut tw) 1.0)
-          (for (h (Std.Array.at (.hits a) slot))
-            (if (== (.action h) (.drag a))
-              (do (set tx (+ (.x h) 10.0)) (set tw (- (.w h) 20.0)))
-              ()))
-          (with a .st (Kami.slide (.st a) (- (.drag a) 5100) (/ (- px tx) tw)) .dirty true))))
+        (if (&& (>= (.drag a) 2700) (<= (.drag a) 2709))
+          (move_tile a sx sy)
+          (do
+            (let side (/ (.dside a) 100))
+            (let slot (- (.dside a) (* side 100)))
+            (let px (page_x a side sx sy))
+            (let (mut tx) 0.0)
+            (let (mut tw) 1.0)
+            (for (h (Std.Array.at (.hits a) slot))
+              (if (== (.action h) (.drag a))
+                (do (set tx (+ (.x h) 10.0)) (set tw (- (.w h) 20.0)))
+                ()))
+            (with a .st (Kami.slide (.st a) (- (.drag a) 5100) (/ (- px tx) tw)) .dirty true)))))
 
     (fn press
       (doc "A press on an action: sliders (5101–5103) are grabbed for dragging, everything else acts at once.")
@@ -3364,7 +3770,7 @@
       (returns A) (effects) (errors)
       (if (&& (>= code 5101) (<= code 5103))
         (slide_to (with a .drag code .dside (+ (* side 100) slot)) sx sy)
-        (act a code)))
+        (if (&& (>= code 2700) (<= code 2709)) (grab a slot side code sx sy) (act a code))))
 
     (fn pointer
       (doc "Track the pointer for the book's own cursor; press, drag and release controls.")
@@ -3415,8 +3821,125 @@
           (&&
             (Std.Bool.not (== (.hypr a) ""))
             (Std.Bool.not (== (Kami.encode (.st a)) (Kami.encode (.sent a))))))
-        (do (Sys.save_state (.runtime a) (.st a)) (with a .sent (.st a)))
-        a)))
+        (do (Sys.save_state (.runtime a) (.st a)) (watch (with a .sent (.st a)) (.disp (.sent a))))
+        a))
+
+    (fn curl_hit
+      (doc "Where a pointer ray meets a resting page whose top is at yt, following the paper as it curls into the gutter.")
+      ((cam Geo.Cam) (d Geo.V3) (yt Std.Float)) (returns Geo.V3) (effects) (errors)
+      (do
+        (let h (- yt BinderHinge3D.bt))
+        (let p0 (Geo.hit_plane_y cam d yt))
+        (let p1 (Geo.hit_plane_y cam d (- yt (BinderHinge3D.sag (.x p0) h))))
+        (Geo.hit_plane_y cam d (- yt (BinderHinge3D.sag (.x p1) h)))))
+
+    (fn page_pt
+      (doc "Page-layout point (x, page y in z) under window pixel (sx, sy) on a resting page: side 1 the right page, 2 the left.")
+      ((a A) (side Int) (sx Std.Float) (sy Std.Float)) (returns Geo.V3) (effects) (errors)
+      (do
+        (let nx (- (* 2.0 (/ sx (Std.Float.from_int (.w a)))) 1.0))
+        (let ny (- 1.0 (* 2.0 (/ sy (Std.Float.from_int (.h a))))))
+        (let d (Geo.ray (.cam a) nx ny))
+        (let lay (layout a))
+        (let hz (* 0.5 BinderHinge3D.ph))
+        (let right (== side 1))
+        (let p
+          (curl_hit
+            (.cam a)
+            d
+            (+
+              BinderHinge3D.bt
+              (* (Std.Float.from_int (if right (.right lay) (.left lay))) BinderHinge3D.lt))))
+        (Geo.v
+          (* Ui.pw (/ (if right (.x p) (+ (.x p) BinderHinge3D.pw)) BinderHinge3D.pw))
+          0.0
+          (* Ui.ph (/ (+ (.z p) hz) BinderHinge3D.ph)))))
+
+    (fn grab
+      (doc "Pick up display tile code − 2700 on page slot (side*100 + slot): select it and remember the layout and pointer at the press.")
+      ((a A) (slot Int) (side Int) (code Int) (sx Std.Float) (sy Std.Float))
+      (returns A) (effects) (errors)
+      (do
+        (let pt (page_pt a side sx sy))
+        (let st (with (.st a) .dsel (- code 2700) .events (+ (.events (.st a)) 1)))
+        (with a
+          .st st
+          .drag code
+          .dside (+ (* side 100) slot)
+          .dgrab (Disp.encode (Disp.layout (.disp st) (.mons a)))
+          .dgx (.x pt)
+          .dgy (.z pt)
+          .dirty true)))
+
+    (fn move_tile
+      (doc "Drag the held display tile: follow the pointer in layout pixels (the matrix keeps the scale it had at the press) and snap it edge to edge.")
+      ((a A) (sx Std.Float) (sy Std.Float)) (returns A) (effects) (errors)
+      (do
+        (let side (/ (.dside a) 100))
+        (let pt (page_pt a side sx sy))
+        (let outs (Disp.decode (.dgrab a)))
+        (let i (- (.drag a) 2700))
+        (if (>= i (Std.Array.len outs))
+          a
+          (do
+            (let k (Std.Array.at (Disp.fit outs) 2))
+            (let dx (- (.x pt) (.dgx a)))
+            (let dy (- (.z pt) (.dgy a)))
+            (if (< (+ (Std.Float.abs dx) (Std.Float.abs dy)) 4.0)
+              a
+              (do
+                (let o (Std.Array.at outs i))
+                (let p
+                  (Disp.snap
+                    outs
+                    i
+                    (+ (.x o) (Disp.round (/ dx k)))
+                    (+ (.y o) (Disp.round (/ dy k)))))
+                (with a
+                  .st (with (.st a)
+                    .disp (Disp.encode (Disp.place outs i (Std.Array.at p 0) (Std.Array.at p 1))))
+                  .dirty true)))))))
+
+    (fn keep
+      (doc "Keep the display settings just applied: stop the countdown.")
+      ((a A)) (returns A) (effects) (errors)
+      (with a .dprev "" .ddead 0.0 .dsec 0 .dirty true))
+
+    (fn revert
+      (doc "Put the displays back as they were before the change; kami applies that without asking again.")
+      ((a A)) (returns A) (effects) (errors)
+      (if (== (.dprev a) "")
+        a
+        (with a
+          .st (with (.st a) .disp (.dprev a) .events (+ (.events (.st a)) 1))
+          .dprev ""
+          .ddead (if (== (.dprev a) (.disp (.sent a))) 0.0 -1.0)
+          .dsec 0
+          .dirty true)))
+
+    (fn watch
+      (doc "Just saved: if the displays changed (and kami is on to apply them), ask to keep them, reverting in 12 s unless kept; a revert itself is not asked about.")
+      ((a A) (old String)) (returns A) (effects) (errors)
+      (if (|| (== old (.disp (.st a))) (Std.Bool.not (.kami (.st a))))
+        a
+        (if (< (.ddead a) 0.0)
+          (with a .ddead 0.0)
+          (with a
+            .dprev (if (== (.dprev a) "") old (.dprev a))
+            .ddead (+ (.time a) 12.0)
+            .dsec 12
+            .dirty true))))
+
+    (fn tick
+      (doc "Run the keep-or-revert countdown: repaint as each second passes, revert when it runs out.")
+      ((a A)) (returns A) (effects) (errors)
+      (if (|| (== (.dprev a) "") (<= (.ddead a) 0.0))
+        a
+        (if (>= (.time a) (.ddead a))
+          (revert a)
+          (do
+            (let s (+ (Std.Float.whole_to_int (Std.Float.floored (- (.ddead a) (.time a)))) 1))
+            (if (== s (.dsec a)) a (with a .dsec s .dirty true)))))))
 
   (module Origami
     (doc "Entry: load the fonts, discover plugins, then open the book in a window or render test shots offscreen.")
@@ -3527,7 +4050,8 @@
         (runtime String)
         (hypr String)
         (st0 Kami.State)
-        (keys0 (Std.Array String)))
+        (keys0 (Std.Array String))
+        (mons0 (Std.Array Disp.Mon)))
       (returns Unit)
       (effects Std.Gpu.Service Std.Files.Read.Service Std.Files.Write.Service Std.Net.Unix.Service)
       (errors
@@ -3545,7 +4069,11 @@
           .vsync true
           .format Std.Window.SurfaceFormat.Rgba8UnormSrgb)
         (fn ((s Std.Gpu.Surface))
-          (with (Book.init s fs found runtime hypr) .st st0 .sent st0 .keys keys0))
+          (with (Book.init s fs found runtime hypr)
+            .st (Disp.adopt st0 mons0)
+            .sent (Disp.adopt st0 mons0)
+            .keys keys0
+            .mons mons0))
         (fn ((a Book.A) (_s Std.Gpu.Surface) (ev Std.Window.Event) (_m Std.Time.Mark))
           (match ev
             ((Std.Window.Event.Frame .dt dt .width w .height h ..)
@@ -3595,7 +4123,8 @@
             (Sys.env "XDG_RUNTIME_DIR" "/tmp")
             (Sys.hypr_socket)
             (Sys.load_state (Sys.env "XDG_RUNTIME_DIR" "/tmp"))
-            (Hypr.binds (Sys.hypr_socket))))))
+            (Hypr.binds (Sys.hypr_socket))
+            (Disp.parse (Hypr.read_all (Sys.hypr_socket) "monitors"))))))
 
     (fn click_shot
       (doc "Pose spread t, click at window pixel (x, y), draw and save: proves 3D picking reaches the page controls.")
@@ -3669,7 +4198,7 @@
                     (let s
                       (Geo.project
                         (.cam b)
-                        (Geo.v wx yp wz)
+                        (Geo.v wx (- yp (BinderHinge3D.sag wx (- yp BinderHinge3D.bt))) wz)
                         (Std.Float.from_int (.w b))
                         (Std.Float.from_int (.h b))))
                     (let after (Book.click b (.x s) (.y s)))
@@ -3679,7 +4208,9 @@
                         (Std.Bool.not (== (.goal after) (.goal b)))
                         (if (&& (>= code 5101) (<= code 5103))
                           (== (.drag after) code)
-                          (== (calm (.st after)) (calm (Kami.apply (.st b) code))))))
+                          (if (&& (>= code 2700) (<= code 2709))
+                            (== (.drag after) code)
+                            (== (calm (.st after)) (calm (.st (Book.act b code))))))))
                     (set total (+ total 1))
                     (if ok () (set fails (+ fails 1)))
                     (Std.Array.Buf.push
@@ -3739,7 +4270,7 @@
       (do (let _r (request sock cmd)) ()))
 
     (fn sync
-      (doc "Action on Hyprland, in RAM only, every book setting that changed since the last sync: gaps, corner radius, workspace layout, snapping, focus-follows-mouse, glass (blur and opacity), reduced motion (animations) and the worn stock's border colours. hyprctl reload restores the config values.")
+      (doc "Action on Hyprland, in RAM only, every book setting that changed since the last sync: gaps, corner radius, workspace layout, snapping, focus-follows-mouse, glass (blur and opacity), reduced motion (animations), the worn stock's border colours, and each display whose mode, position, scale or rotation changed (hl.monitor). hyprctl reload restores the config values.")
       ((sock String) (was Kami.State) (now Kami.State))
       (returns Unit) (effects Std.Net.Unix.Service) (errors)
       (do
@@ -3808,7 +4339,17 @@
                   (hex (.faint p) 170)
                   "\" } } })"
                 ]
-                (~sep "")))))))
+                (~sep "")))))
+        (if (|| (== (.disp was) (.disp now)) (== (.disp now) ""))
+          ()
+          (do
+            (let old (Std.String.split (.disp was) (~on "|")))
+            (for (o (Disp.decode (.disp now)))
+              (do
+                (let e (Disp.entry o))
+                (let (mut same) false)
+                (for (x old) (if (== x e) (set same true) ()))
+                (if (|| same (Std.Bool.not (Disp.safe o))) () (lua sock (Disp.lua o)))))))))
 
     (fn option
       (doc "Lua `hl.config` for one option, as Omarchy's own scripts send it.")
@@ -4015,8 +4556,8 @@
                   "kami: switched off in the book; saved settings not applied")
                 Std.Exit.Success)
               (if (==
-                  (Kami.encode (with was .kami true .events 0))
-                  (Kami.encode (with now .kami true .events 0)))
+                  (Kami.encode (with was .kami true .events 0 .dsel 0))
+                  (Kami.encode (with now .kami true .events 0 .dsel 0)))
                 (do (Std.Console.Service.print "kami: settings unchanged") Std.Exit.Success)
                 (do
                   (Hypr.sync (Sys.hypr_socket) was now)
@@ -4101,4 +4642,600 @@
                 Std.Exit.Success)
               (do
                 (Std.Console.Service.print "usage: kami [apply|status|get]")
-                (Std.Exit.Failure 2)))))))))
+                (Std.Exit.Failure 2))))))))
+
+  (module Disp
+    (type Out
+      (doc "One display as the book arranges it: connector name, mode (w×h at hz), top-left in layout pixels, scale as Hyprland takes it, and rotation in quarter turns (0–3).")
+      (record
+        (.name String)
+        (.w Int)
+        (.h Int)
+        (.hz String)
+        (.x Int)
+        (.y Int)
+        (.sc String)
+        (.tf Int)))
+
+    (type Mon
+      (doc "One connected display as Hyprland reports it: how it is set now, and every mode it offers (\"WxH@hz\").")
+      (record (.out Out) (.modes (Std.Array String))))
+
+    (let scales
+      (doc "The scale steps offered, written as Hyprland takes them; only those that give whole logical pixels are shown for a mode.")
+      ["1" "1.25" "1.333333" "1.5" "1.6" "1.666667" "1.75" "2" "2.5" "3"])
+
+    (let scale_labels
+      (doc "How each scale step reads on the page.")
+      ["1×" "1.25×" "1.33×" "1.5×" "1.6×" "1.67×" "1.75×" "2×" "2.5×" "3×"])
+
+    (fn factor
+      (doc "The exact value of scale step i, so thirds stay thirds.")
+      ((i Int)) (returns Std.Float) (effects) (errors)
+      (match i
+        (0 1.0)
+        (1 1.25)
+        (2 (/ 4.0 3.0))
+        (3 1.5)
+        (4 1.6)
+        (5 (/ 5.0 3.0))
+        (6 1.75)
+        (7 2.0)
+        (8 2.5)
+        (_ 3.0)))
+
+    (fn int
+      (doc "A whole number from text, 0 when it is not one.")
+      ((s String)) (returns Int) (effects) (errors)
+      (match (Std.String.to_int (Std.String.trim s))
+        ((Std.Option.Some v) v)
+        (_ 0)))
+
+    (fn num
+      (doc "A plain decimal (\"1.25\", \"143.98\") as a float; 0 when it is not one.")
+      ((s String)) (returns Std.Float) (effects) (errors)
+      (do
+        (let parts (Std.String.split (Std.String.trim s) (~on ".")))
+        (let ip (Std.Float.from_int (int (Std.Array.at parts 0))))
+        (if (< (Std.Array.len parts) 2)
+          ip
+          (do
+            (let fs (Std.Array.at parts 1))
+            (let (mut d) 1.0)
+            (let (mut i) 0)
+            (while (< i (Std.String.byte_len fs)) (do (set d (* d 10.0)) (set i (+ i 1))))
+            (+ ip (/ (Std.Float.from_int (int fs)) d))))))
+
+    (fn round
+      (doc "Nearest whole number.")
+      ((f Std.Float)) (returns Int) (effects) (errors)
+      (Std.Float.whole_to_int (Std.Float.floored (+ f 0.5))))
+
+    (fn step_of
+      (doc "Which scale step a scale is, or -1 when it is none of them.")
+      ((sc String)) (returns Int) (effects) (errors)
+      (do
+        (let f (num sc))
+        (let (mut r) -1)
+        (let (mut i) 0)
+        (while (< i (Std.Array.len scales))
+          (do
+            (if (&& (< r 0) (< (Std.Float.abs (- f (factor i))) 0.01)) (set r i) ())
+            (set i (+ i 1))))
+        r))
+
+    (fn whole
+      (doc "Whether scale step i turns a w×h mode into whole logical pixels, as Hyprland requires.")
+      ((w Int) (h Int) (i Int)) (returns Bool) (effects) (errors)
+      (do
+        (let f (factor i))
+        (let lw (/ (Std.Float.from_int w) f))
+        (let lh (/ (Std.Float.from_int h) f))
+        (&&
+          (< (Std.Float.abs (- lw (Std.Float.from_int (round lw)))) 0.01)
+          (< (Std.Float.abs (- lh (Std.Float.from_int (round lh)))) 0.01))))
+
+    (fn size
+      (doc "How much of the layout a display covers, [w h] in layout pixels: its mode over its scale, turned on its side for 90° and 270°.")
+      ((o Out)) (returns (Std.Array Int)) (effects) (errors)
+      (do
+        (let f (num (.sc o)))
+        (let k (if (> f 0.0) f 1.0))
+        (let lw (round (/ (Std.Float.from_int (.w o)) k)))
+        (let lh (round (/ (Std.Float.from_int (.h o)) k)))
+        (if (== (- (.tf o) (* (/ (.tf o) 2) 2)) 1) [lh lw] [lw lh])))
+
+    (fn hz2
+      (doc "A refresh rate written with two decimals, as the mode list writes it (\"143.98000\" → \"143.98\").")
+      ((s String)) (returns String) (effects) (errors)
+      (do
+        (let v (round (* (num (Std.String.trim_suffix (Std.String.trim s) (~suffix "Hz"))) 100.0)))
+        (let fp (- v (* (/ v 100) 100)))
+        (Std.String.join
+          [(Std.Int.to_string (/ v 100)) "." (if (< fp 10) "0" "") (Std.Int.to_string fp)]
+          (~sep ""))))
+
+    (fn parse
+      (doc "The enabled displays in hyprctl's `monitors` text, in order.")
+      ((text String)) (returns (Std.Array Mon)) (effects) (errors)
+      (do
+        (let out (Std.Array.Buf.new))
+        (let blank (Out .name "" .w 0 .h 0 .hz "60" .x 0 .y 0 .sc "1" .tf 0))
+        (let (mut cur) blank)
+        (let (mut modes) [])
+        (let (mut live) false)
+        (for (raw (Std.String.lines text))
+          (do
+            (let l (Std.String.trim raw))
+            (let ws (Std.String.words l))
+            (let n (Std.Array.len ws))
+            (if (&& (Std.String.starts_with l (~prefix "Monitor ")) (>= n 2))
+              (do
+                (if live (Std.Array.Buf.push out (Mon .out cur .modes modes)) ())
+                (set cur (with blank .name (Std.Array.at ws 1)))
+                (set modes [])
+                (set live true))
+              (if (&& (== n 3) (&& (== (Std.Array.at ws 1) "at") (== (.w cur) 0)))
+                (do
+                  (let m (Std.String.split (Std.Array.at ws 0) (~on "@")))
+                  (let wh (Std.String.split (Std.Array.at m 0) (~on "x")))
+                  (let xy (Std.String.split (Std.Array.at ws 2) (~on "x")))
+                  (if (&&
+                      (== (Std.Array.len m) 2)
+                      (&& (== (Std.Array.len wh) 2) (== (Std.Array.len xy) 2)))
+                    (set cur
+                      (with cur
+                        .w (int (Std.Array.at wh 0))
+                        .h (int (Std.Array.at wh 1))
+                        .hz (hz2 (Std.Array.at m 1))
+                        .x (int (Std.Array.at xy 0))
+                        .y (int (Std.Array.at xy 1))))
+                    ()))
+                (if (&& (Std.String.starts_with l (~prefix "scale:")) (== n 2))
+                  (set cur
+                    (with cur
+                      .sc (do
+                        (let i (step_of (Std.Array.at ws 1)))
+                        (if (< i 0) (Std.Array.at ws 1) (Std.Array.at scales i)))))
+                  (if (&& (Std.String.starts_with l (~prefix "transform:")) (== n 2))
+                    (set cur (with cur .tf (int (Std.Array.at ws 1))))
+                    (if (== l "disabled: true")
+                      (set live false)
+                      (if (Std.String.starts_with l (~prefix "availableModes:"))
+                        (do
+                          (let mb (Std.Array.Buf.new))
+                          (let (mut i) 1)
+                          (while (< i n)
+                            (do
+                              (Std.Array.Buf.push
+                                mb
+                                (Std.String.trim_suffix (Std.Array.at ws i) (~suffix "Hz")))
+                              (set i (+ i 1))))
+                          (set modes (Std.Array.Buf.freeze mb)))
+                        ()))))))))
+        (if live (Std.Array.Buf.push out (Mon .out cur .modes modes)) ())
+        (Std.Array.Buf.freeze out)))
+
+    (fn entry
+      (doc "One display in the layout spec: name,WxH@hz,XxY,scale,rotation.")
+      ((o Out)) (returns String) (effects) (errors)
+      (Std.String.join
+        [
+          (.name o)
+          ","
+          (Std.Int.to_string (.w o))
+          "x"
+          (Std.Int.to_string (.h o))
+          "@"
+          (.hz o)
+          ","
+          (Std.Int.to_string (.x o))
+          "x"
+          (Std.Int.to_string (.y o))
+          ","
+          (.sc o)
+          ","
+          (Std.Int.to_string (.tf o))
+        ]
+        (~sep "")))
+
+    (fn encode
+      (doc "The layout spec kami carries: every display's entry joined with |, no spaces or parentheses, so it is one word in state.ship.")
+      ((outs (Std.Array Out))) (returns String) (effects) (errors)
+      (do
+        (let b (Std.Array.Buf.new))
+        (for (o outs) (Std.Array.Buf.push b (entry o)))
+        (Std.String.join (Std.Array.Buf.freeze b) (~sep "|"))))
+
+    (fn decode
+      (doc "Read a layout spec back; malformed entries are dropped.")
+      ((spec String)) (returns (Std.Array Out)) (effects) (errors)
+      (do
+        (let b (Std.Array.Buf.new))
+        (if (== spec "")
+          ()
+          (for (e (Std.String.split spec (~on "|")))
+            (do
+              (let f (Std.String.split e (~on ",")))
+              (if (== (Std.Array.len f) 5)
+                (do
+                  (let m (Std.String.split (Std.Array.at f 1) (~on "@")))
+                  (let wh (Std.String.split (Std.Array.at m 0) (~on "x")))
+                  (let xy (Std.String.split (Std.Array.at f 2) (~on "x")))
+                  (if (&&
+                      (== (Std.Array.len m) 2)
+                      (&& (== (Std.Array.len wh) 2) (== (Std.Array.len xy) 2)))
+                    (Std.Array.Buf.push
+                      b
+                      (Out
+                        .name (Std.Array.at f 0)
+                        .w (int (Std.Array.at wh 0))
+                        .h (int (Std.Array.at wh 1))
+                        .hz (Std.Array.at m 1)
+                        .x (int (Std.Array.at xy 0))
+                        .y (int (Std.Array.at xy 1))
+                        .sc (Std.Array.at f 3)
+                        .tf (int (Std.Array.at f 4))))
+                    ()))
+                ()))))
+        (Std.Array.Buf.freeze b)))
+
+    (fn layout
+      (doc "The arrangement the book shows: the saved spec, or the displays as Hyprland has them when nothing is saved.")
+      ((spec String) (mons (Std.Array Mon))) (returns (Std.Array Out)) (effects) (errors)
+      (if (== spec "")
+        (do
+          (let b (Std.Array.Buf.new))
+          (for (m mons) (Std.Array.Buf.push b (.out m)))
+          (Std.Array.Buf.freeze b))
+        (decode spec)))
+
+    (let sample
+      (doc "Two displays for offscreen renders, where there is no Hyprland to ask.")
+      [
+        (Mon
+          .out (Out .name "DP-1" .w 2560 .h 1440 .hz "143.97" .x 0 .y 0 .sc "1.25" .tf 0)
+          .modes ["2560x1440@143.97" "2560x1440@120.00" "2560x1440@59.95" "1920x1080@143.97"
+            "1920x1080@60.00" "1280x720@60.00"])
+        (Mon
+          .out (Out .name "HDMI-A-1" .w 1920 .h 1080 .hz "60.00" .x 2048 .y 72 .sc "1" .tf 0)
+          .modes ["1920x1080@60.00" "1920x1080@50.00" "1680x1050@59.95" "1280x1024@60.02"
+            "1280x720@60.00"])
+      ])
+
+    (fn modes_of
+      (doc "The modes Hyprland offers the display called name.")
+      ((mons (Std.Array Mon)) (name String)) (returns (Std.Array String)) (effects) (errors)
+      (do (let (mut r) []) (for (m mons) (if (== (.name (.out m)) name) (set r (.modes m)) ())) r))
+
+    (fn resolutions
+      (doc "The distinct resolutions in a mode list, in Hyprland's order (preferred first), at most six.")
+      ((modes (Std.Array String))) (returns (Std.Array String)) (effects) (errors)
+      (do
+        (let b (Std.Array.Buf.new))
+        (let (mut seen) [])
+        (for (m modes)
+          (do
+            (let r (Std.Array.at (Std.String.split m (~on "@")) 0))
+            (let (mut dup) false)
+            (for (s seen) (if (== s r) (set dup true) ()))
+            (if (|| dup (>= (Std.Array.len seen) 6))
+              ()
+              (do (Std.Array.Buf.push b r) (set seen (Std.Array.Buf.freeze b))))))
+        seen))
+
+    (fn rates
+      (doc "The refresh rates offered at one resolution, exact as Hyprland writes them, one per whole hertz, fastest first.")
+      ((modes (Std.Array String)) (res String)) (returns (Std.Array String)) (effects) (errors)
+      (do
+        (let all (Std.Array.Buf.new))
+        (for (m modes)
+          (do
+            (let p (Std.String.split m (~on "@")))
+            (if (&& (== (Std.Array.len p) 2) (== (Std.Array.at p 0) res))
+              (Std.Array.Buf.push all (Std.Array.at p 1))
+              ())))
+        (let hs (Std.Array.Buf.freeze all))
+        (let out (Std.Array.Buf.new))
+        (let (mut taken) [])
+        (let (mut k) 0)
+        (while (< k 6)
+          (do
+            (let (mut best) "")
+            (let (mut bv) -1)
+            (for (h hs)
+              (do
+                (let v (round (num h)))
+                (let (mut dup) false)
+                (for (t taken) (if (== (round (num t)) v) (set dup true) ()))
+                (if (&& (Std.Bool.not dup) (> v bv)) (do (set bv v) (set best h)) ())))
+            (if (< bv 0)
+              (set k 6)
+              (do
+                (Std.Array.Buf.push out best)
+                (set taken (Std.Array.Buf.freeze out))
+                (set k (+ k 1))))))
+        taken))
+
+    (fn overlaps
+      (doc "Whether a w×h display at (x, y) would cover any display but the i-th.")
+      ((outs (Std.Array Out)) (i Int) (x Int) (y Int) (w Int) (h Int))
+      (returns Bool) (effects) (errors)
+      (do
+        (let (mut r) false)
+        (let (mut j) 0)
+        (for (o outs)
+          (do
+            (if (== j i)
+              ()
+              (do
+                (let s (size o))
+                (if (&&
+                    (&& (< x (+ (.x o) (Std.Array.at s 0))) (< (.x o) (+ x w)))
+                    (&& (< y (+ (.y o) (Std.Array.at s 1))) (< (.y o) (+ y h))))
+                  (set r true)
+                  ())))
+            (set j (+ j 1))))
+        r))
+
+    (fn align
+      (doc "v moved onto the nearest mark within reach, else v.")
+      ((v Int) (marks (Std.Array Int)) (reach Int)) (returns Int) (effects) (errors)
+      (do
+        (let (mut best) v)
+        (let (mut r) reach)
+        (for (m marks)
+          (do (let d (if (> v m) (- v m) (- m v))) (if (<= d r) (do (set best m) (set r d)) ())))
+        best))
+
+    (fn clampi
+      (doc "v held to lo..hi.")
+      ((v Int) (lo Int) (hi Int)) (returns Int) (effects) (errors)
+      (if (< v lo) lo (if (> v hi) hi v)))
+
+    (fn snap
+      (doc "Where display i lands when dropped near (ax, ay): touching a side of another display, slid along it, edges lining up when they come close, never covering one; the nearest such spot wins. Alone it sits at the origin. Returns [x y].")
+      ((outs (Std.Array Out)) (i Int) (ax Int) (ay Int))
+      (returns (Std.Array Int)) (effects) (errors)
+      (do
+        (let me (Std.Array.at outs i))
+        (let sz (size me))
+        (let w (Std.Array.at sz 0))
+        (let h (Std.Array.at sz 1))
+        (let rx (if (> (/ w 12) 16) (/ w 12) 16))
+        (let ry (if (> (/ h 12) 16) (/ h 12) 16))
+        (let (mut bx) (.x me))
+        (let (mut by) (.y me))
+        (let (mut best) -1)
+        (let (mut any) false)
+        (let (mut j) 0)
+        (for (o outs)
+          (do
+            (if (== j i)
+              ()
+              (do
+                (set any true)
+                (let os (size o))
+                (let ox (.x o))
+                (let oy (.y o))
+                (let ow (Std.Array.at os 0))
+                (let oh (Std.Array.at os 1))
+                (let sy
+                  (align
+                    (clampi ay (+ (- oy h) 1) (- (+ oy oh) 1))
+                    [oy (- (+ oy oh) h) (+ oy (/ (- oh h) 2))]
+                    ry))
+                (let sx
+                  (align
+                    (clampi ax (+ (- ox w) 1) (- (+ ox ow) 1))
+                    [ox (- (+ ox ow) w) (+ ox (/ (- ow w) 2))]
+                    rx))
+                (for (p [[(+ ox ow) sy] [(- ox w) sy] [sx (+ oy oh)] [sx (- oy h)]])
+                  (do
+                    (let px (Std.Array.at p 0))
+                    (let py (Std.Array.at p 1))
+                    (if (overlaps outs i px py w h)
+                      ()
+                      (do
+                        (let dx (- px ax))
+                        (let dy (- py ay))
+                        (let d (+ (* dx dx) (* dy dy)))
+                        (if (|| (< best 0) (< d best))
+                          (do (set best d) (set bx px) (set by py))
+                          ())))))))
+            (set j (+ j 1))))
+        (if any [bx by] [0 0])))
+
+    (fn place
+      (doc "Move display i to (x, y), then shift the whole layout so it starts at the origin, as Hyprland expects.")
+      ((outs (Std.Array Out)) (i Int) (x Int) (y Int)) (returns (Std.Array Out)) (effects) (errors)
+      (do
+        (let b (Std.Array.Buf.new))
+        (let (mut j) 0)
+        (for (o outs)
+          (do (Std.Array.Buf.push b (if (== j i) (with o .x x .y y) o)) (set j (+ j 1))))
+        (let moved (Std.Array.Buf.freeze b))
+        (let (mut mx) 1000000)
+        (let (mut my) 1000000)
+        (for (o moved)
+          (do (if (< (.x o) mx) (set mx (.x o)) ()) (if (< (.y o) my) (set my (.y o)) ())))
+        (let c (Std.Array.Buf.new))
+        (for (o moved) (Std.Array.Buf.push c (with o .x (- (.x o) mx) .y (- (.y o) my))))
+        (Std.Array.Buf.freeze c)))
+
+    (fn resnap
+      (doc "Display i changed size: put it back against its neighbours from where it was.")
+      ((outs (Std.Array Out)) (i Int)) (returns (Std.Array Out)) (effects) (errors)
+      (do
+        (let o (Std.Array.at outs i))
+        (let p (snap outs i (.x o) (.y o)))
+        (place outs i (Std.Array.at p 0) (Std.Array.at p 1))))
+
+    (fn change
+      (doc "Replace display i with o, then resnap it.")
+      ((outs (Std.Array Out)) (i Int) (o Out)) (returns (Std.Array Out)) (effects) (errors)
+      (do
+        (let b (Std.Array.Buf.new))
+        (let (mut j) 0)
+        (for (x outs) (do (Std.Array.Buf.push b (if (== j i) o x)) (set j (+ j 1))))
+        (resnap (Std.Array.Buf.freeze b) i)))
+
+    (fn act
+      (doc "A display action on the state: 2700+i select display i, 2800+i its i-th resolution (fastest rate, scale kept when it stays whole), 2900+i its i-th refresh rate, 3000+i scale step i, 3100+i rotation i quarter turns. A changed display is snapped back against its neighbours.")
+      ((st Kami.State) (mons (Std.Array Mon)) (code Int)) (returns Kami.State) (effects) (errors)
+      (do
+        (let outs (layout (.disp st) mons))
+        (let n (Std.Array.len outs))
+        (let g (/ code 100))
+        (let k (- code (* g 100)))
+        (if (== n 0)
+          st
+          (if (== g 27)
+            (with st .dsel (clampi k 0 (- n 1)) .events (+ (.events st) 1))
+            (do
+              (let i (clampi (.dsel st) 0 (- n 1)))
+              (let o (Std.Array.at outs i))
+              (let modes (modes_of mons (.name o)))
+              (let o2
+                (match g
+                  (28
+                    (do
+                      (let rs (resolutions modes))
+                      (if (>= k (Std.Array.len rs))
+                        o
+                        (do
+                          (let r (Std.Array.at rs k))
+                          (let wh (Std.String.split r (~on "x")))
+                          (let w (int (Std.Array.at wh 0)))
+                          (let h (int (Std.Array.at wh 1)))
+                          (let hs (rates modes r))
+                          (let si (step_of (.sc o)))
+                          (with o
+                            .w w
+                            .h h
+                            .hz (if (> (Std.Array.len hs) 0) (Std.Array.at hs 0) (.hz o))
+                            .sc (if (&& (>= si 0) (whole w h si)) (.sc o) "1"))))))
+                  (29
+                    (do
+                      (let hs
+                        (rates
+                          modes
+                          (Std.String.join
+                            [(Std.Int.to_string (.w o)) "x" (Std.Int.to_string (.h o))]
+                            (~sep ""))))
+                      (if (>= k (Std.Array.len hs)) o (with o .hz (Std.Array.at hs k)))))
+                  (30
+                    (if (&& (< k (Std.Array.len scales)) (whole (.w o) (.h o) k))
+                      (with o .sc (Std.Array.at scales k))
+                      o))
+                  (31 (with o .tf (clampi k 0 3)))
+                  (_ o)))
+              (with st .disp (encode (change outs i o2)) .events (+ (.events st) 1)))))))
+
+    (fn lua
+      (doc "The Lua that sets one display in Hyprland, in RAM only (the same hl.monitor Omarchy's scaling command sends).")
+      ((o Out)) (returns String) (effects) (errors)
+      (Std.String.join
+        [
+          "hl.monitor({ output = \""
+          (.name o)
+          "\", mode = \""
+          (Std.Int.to_string (.w o))
+          "x"
+          (Std.Int.to_string (.h o))
+          "@"
+          (.hz o)
+          "\", position = \""
+          (Std.Int.to_string (.x o))
+          "x"
+          (Std.Int.to_string (.y o))
+          "\", scale = "
+          (.sc o)
+          ", transform = "
+          (Std.Int.to_string (.tf o))
+          " })"
+        ]
+        (~sep "")))
+
+    (fn safe
+      (doc "Whether a display's fields are plain enough to write into Lua: a connector name of letters, digits, - and _, and numeric rate and scale.")
+      ((o Out)) (returns Bool) (effects) (errors)
+      (do
+        (let name_ok
+          (fn ((ch Std.Char))
+            (||
+              (Std.Char.is_ascii_alphanumeric ch)
+              (|| (== (Std.Char.code ch) 45) (== (Std.Char.code ch) 95)))))
+        (let num_ok
+          (fn ((ch Std.Char)) (|| (Std.Char.is_ascii_digit ch) (== (Std.Char.code ch) 46))))
+        (&&
+          (&& (> (Std.String.byte_len (.name o)) 0) (Std.String.all_chars (.name o) (~f name_ok)))
+          (&&
+            (&& (> (Std.String.byte_len (.hz o)) 0) (Std.String.all_chars (.hz o) (~f num_ok)))
+            (&& (> (Std.String.byte_len (.sc o)) 0) (Std.String.all_chars (.sc o) (~f num_ok)))))))
+
+    (test "displays parse, scale to whole pixels and snap edge to edge"
+      (do
+        (let ms
+          (parse
+            "Monitor DP-2 (ID 0):\n\t1920x1080@143.98000 at 0x180\n\tscale: 1\n\ttransform: 0\n\tdisabled: false\n\tavailableModes: 1920x1080@60.00Hz 1920x1080@143.98Hz 1920x1080@119.98Hz 1680x1050@59.95Hz\nMonitor DP-4 (ID 1):\n\t2560x1440@279.96100 at 1920x0\n\tscale: 1.25\n\ttransform: 1\n\tavailableModes: 2560x1440@279.96Hz\n"))
+        (#expect (== (Std.Array.len ms) 2))
+        (let a (.out (Std.Array.at ms 0)))
+        (let b (.out (Std.Array.at ms 1)))
+        (#expect (== (entry a) "DP-2,1920x1080@143.98,0x180,1,0"))
+        (#expect (== (entry b) "DP-4,2560x1440@279.96,1920x0,1.25,1"))
+        (#expect (== (Std.Array.at (size b) 0) 1152))
+        (#expect (== (encode (decode (encode [a b]))) (encode [a b])))
+        (#expect (== (Std.Array.len (rates (.modes (Std.Array.at ms 0)) "1920x1080")) 3))
+        (#expect (== (Std.Array.at (rates (.modes (Std.Array.at ms 0)) "1920x1080") 0) "143.98"))
+        (#expect (whole 1920 1080 2))
+        (#expect (== (whole 1920 1080 6) false))
+        (let p (snap [a b] 0 2000 10))
+        (#expect (== (Std.Array.at p 0) 3072))
+        (#expect (== (overlaps [a b] 0 (Std.Array.at p 0) (Std.Array.at p 1) 1920 1080) false))
+        (let st (act (with Kami.initial .dsel 0) ms 3002))
+        (#expect (== (.sc (Std.Array.at (decode (.disp st)) 0)) "1.333333"))
+        (#expect (safe a))
+        (#expect (== (safe (with a .name "x\") os")) false))))
+
+    (let bx (doc "Left edge of the matrix box on the page, in page px.") 60.0)
+    (let by (doc "Top of the matrix box.") 200.0)
+    (let bw (doc "Width of the matrix box.") 648.0)
+    (let bh (doc "Height of the matrix box.") 236.0)
+
+    (fn fit
+      (doc "How the layout sits in the matrix box: [ox oy k], page px = o + k × layout px, the whole arrangement centred with a little air.")
+      ((outs (Std.Array Out))) (returns (Std.Array Std.Float)) (effects) (errors)
+      (if (== (Std.Array.len outs) 0)
+        [bx by 0.1]
+        (do
+          (let (mut x0) 1000000)
+          (let (mut y0) 1000000)
+          (let (mut x1) -1000000)
+          (let (mut y1) -1000000)
+          (for (o outs)
+            (do
+              (let s (size o))
+              (if (< (.x o) x0) (set x0 (.x o)) ())
+              (if (< (.y o) y0) (set y0 (.y o)) ())
+              (if (> (+ (.x o) (Std.Array.at s 0)) x1) (set x1 (+ (.x o) (Std.Array.at s 0))) ())
+              (if (> (+ (.y o) (Std.Array.at s 1)) y1) (set y1 (+ (.y o) (Std.Array.at s 1))) ())))
+          (let lw (Std.Float.from_int (if (> (- x1 x0) 1) (- x1 x0) 1)))
+          (let lh (Std.Float.from_int (if (> (- y1 y0) 1) (- y1 y0) 1)))
+          (let kx (/ (- bw 40.0) lw))
+          (let ky (/ (- bh 32.0) lh))
+          (let k (if (< kx ky) kx ky))
+          [
+            (- (+ bx (* 0.5 (- bw (* k lw)))) (* k (Std.Float.from_int x0)))
+            (- (+ by (* 0.5 (- bh (* k lh)))) (* k (Std.Float.from_int y0)))
+            k
+          ])))
+
+    (fn adopt
+      (doc "The state with the displays as Hyprland has them right now, so the book opens on the truth.")
+      ((st Kami.State) (mons (Std.Array Mon))) (returns Kami.State) (effects) (errors)
+      (if (== (Std.Array.len mons) 0)
+        st
+        (with st
+          .disp (encode (layout "" mons))
+          .dsel (clampi (.dsel st) 0 (- (Std.Array.len mons) 1)))))))
