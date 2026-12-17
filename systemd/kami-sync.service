@@ -1,0 +1,14 @@
+[Unit]
+Description=kami — keep Origami in step with Origami-Reshipped on GitHub
+Documentation=https://github.com/ShaddickDev/Origami-Reshipped
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/kami sync
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=20min
+NoNewPrivileges=yes

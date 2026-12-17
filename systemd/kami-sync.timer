@@ -1,0 +1,11 @@
+[Unit]
+Description=Check Origami-Reshipped for a new Origami every hour
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=1h
+RandomizedDelaySec=5min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

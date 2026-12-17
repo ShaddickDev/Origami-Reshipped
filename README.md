@@ -103,6 +103,19 @@ systemctl --user disable --now kami.path   # stop applying; the book still saves
 
 The units are `systemd/kami.path` and `systemd/kami.service`. `install.sh` copies them into `~/.config/systemd/user/`, and the service runs `~/.local/bin/kami`. The service runs sandboxed: the filesystem is read-only except kami's own runtime directory, there are no new privileges, and it is capped at `MemoryMax=32M`.
 
+### kami keeps the app up to date
+
+`install.sh` also turns on `kami-sync.timer`. Three minutes after login, and then every hour, it runs `kami sync`:
+1. The first time, kami clones Origami-Reshipped into `~/.local/share/origami-reshipped/src`. This clone is separate from any working copy.
+2. Each run fetches `main` from GitHub. If there's a newer commit, kami fast-forwards the clone, runs its `install.sh`, and the new version installs itself.
+3. If the build fails, the installed app is left as it was. An open book keeps running the old version until you reopen it.
+
+Commands:
+- Check for an update now: `systemctl --user start kami-sync.service`. Read the result with `journalctl --user -u kami-sync.service`.
+- Turn automatic updates off: `systemctl --user disable --now kami-sync.timer`.
+
+Building needs `ship` and the patched runtime on this machine (see "Install it as an app").
+
 ### Turning kami off
 
 Every right-hand page has a **KAMI** switch in its footer, and the kami card on p. 11 has another. With it off, the book still saves your settings, but kami doesn't touch the desktop: it starts, sees the switch is off, and exits. When you switch it back on, kami applies everything that changed while it was off.

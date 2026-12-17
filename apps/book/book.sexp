@@ -2060,11 +2060,7 @@
                 (.red s)
                 (.paper s)))
             (set i (+ i 1))))
-        (Ui.note
-          c
-          m
-          898.0
-          "Try: kami recolours window borders live; nothing is written to ~/.config")))
+        (Ui.note c m 898.0 "Try a stock: kami recolours borders live.")))
 
     (fn p06
       (doc "Active swatches and saved shelf.")
@@ -2773,7 +2769,12 @@
             (Geo.box_sides base -0.016 bt (- z0 0.007) 0.016 ht (+ z0 0.004) 7.0 true)
             (Geo.box_sides base -0.016 bt (- z1 0.004) 0.016 ht (+ z1 0.007) 7.0 true))
           ())
-        (spine base (/ (.cover_a lay) pi) (+ htot (* 2.0 bt)) bz0 bz1)
+        (spine
+          base
+          (/ (.cover_a lay) pi)
+          (+ (+ bt (if (> hr hl) hr hl)) (* bt (- 1.0 (/ (.cover_a lay) pi))))
+          bz0
+          bz1)
         (let right (Std.Bytes.Buf.new))
         (if (> (.right lay) 0) (page_block right 1.0 bt (+ bt hr) z0 z1 0.006 1.0) ())
         (let left (Std.Bytes.Buf.new))
@@ -2899,9 +2900,9 @@
       (doc "How far a resting page sinks into the gutter at distance x from the spine, for a stack of height h: the paper curls down into the binding over the first fifth of the page, like a real open book. A thin stack dips less, so a page never sinks into the board.")
       ((x Std.Float) (h Std.Float)) (returns Std.Float) (effects) (errors)
       (do
-        (let g 0.2)
+        (let g 0.13)
         (let s (/ (Std.Float.abs x) g))
-        (let depth (* 0.045 (if (< (+ h 0.012) 0.045) (/ (+ h 0.012) 0.045) 1.0)))
+        (let depth (* 0.024 (if (< (+ h 0.012) 0.024) (/ (+ h 0.012) 0.024) 1.0)))
         (if (>= s 1.0) 0.0 (* depth (* (- 1.0 s) (- 1.0 s))))))
 
     (fn page_block
@@ -3044,7 +3045,8 @@
       (returns Unit) (effects) (errors)
       (do
         (let r (* 0.5 thick))
-        (let bulge (* r (* 0.9 (- 1.0 open))))
+        (let shut (- 1.0 open))
+        (let bulge (* r (* 0.9 (* shut (* shut shut)))))
         (if (< bulge 0.002)
           ()
           (do
@@ -3086,22 +3088,21 @@
                 (set i (+ i 1))))))))
 
     (fn ribbon
-      (doc "The satin bookmark (kind 7): it runs from the head of the spine down the right-hand page near the gutter, then out past the tail and hangs over the edge.")
+      (doc "The satin bookmark (kind 7): it comes out of the gutter at the tail of the book and hangs over the edge. Nothing of it lies on the page.")
       ((bf Std.Bytes.Buf) (y Std.Float) (h Std.Float) (z0 Std.Float) (z1 Std.Float))
       (returns Unit) (effects) (errors)
       (do
-        (let xa 0.016)
-        (let xb 0.04)
-        (let ya (+ (- y (sag xa h)) 0.0025))
-        (let yb (+ (- y (sag xb h)) 0.0025))
-        (let up (Geo.v 0.0 1.0 0.0))
+        (let xa 0.004)
+        (let xb 0.026)
+        (let ya (+ (- y (sag xa h)) 0.0015))
+        (let yb (+ (- y (sag xb h)) 0.0015))
         (Geo.quad
           bf
-          (Geo.v xa ya (- z0 0.01))
-          (Geo.v xb yb (- z0 0.01))
-          (Geo.v xb yb (+ z1 0.02))
-          (Geo.v xa ya (+ z1 0.02))
-          up
+          (Geo.v xa ya (- z1 0.025))
+          (Geo.v xb yb (- z1 0.025))
+          (Geo.v xb yb (+ z1 0.012))
+          (Geo.v xa ya (+ z1 0.012))
+          (Geo.v 0.0 1.0 0.0)
           0.0
           0.0
           1.0
@@ -3109,10 +3110,10 @@
           7.0)
         (Geo.quad
           bf
-          (Geo.v xa ya (+ z1 0.02))
-          (Geo.v xb yb (+ z1 0.02))
-          (Geo.v (+ xb 0.012) (- yb 0.07) (+ z1 0.075))
-          (Geo.v (+ xa 0.012) (- ya 0.07) (+ z1 0.075))
+          (Geo.v xa ya (+ z1 0.012))
+          (Geo.v xb yb (+ z1 0.012))
+          (Geo.v (+ xb 0.006) (- yb 0.06) (+ z1 0.05))
+          (Geo.v (+ xa 0.006) (- ya 0.06) (+ z1 0.05))
           (Geo.v 0.0 0.6 0.8)
           0.0
           0.0
@@ -3121,10 +3122,10 @@
           7.0)
         (Geo.quad
           bf
-          (Geo.v (+ xa 0.012) (- ya 0.07) (+ z1 0.075))
-          (Geo.v (+ xb 0.012) (- yb 0.07) (+ z1 0.075))
-          (Geo.v (+ xb 0.03) (- yb 0.16) (+ z1 0.09))
-          (Geo.v (+ xa 0.022) (- ya 0.15) (+ z1 0.09))
+          (Geo.v (+ xa 0.006) (- ya 0.06) (+ z1 0.05))
+          (Geo.v (+ xb 0.006) (- yb 0.06) (+ z1 0.05))
+          (Geo.v (+ xb 0.02) (- yb 0.14) (+ z1 0.066))
+          (Geo.v (+ xa 0.012) (- ya 0.13) (+ z1 0.066))
           (Geo.v 0.0 0.2 1.0)
           0.0
           0.0
@@ -4122,7 +4123,8 @@
         (let a0 (Book.init s fs found runtime ""))
         (let a1 (shot a0 dir "01-closed" 0 -1 0.0 0))
         (let a2 (shot a1 dir "02-cover-opening" 0 0 0.45 0))
-        (let a3 (shot a2 dir "03-contents" 1 -1 0.0 0))
+        (let a2b (shot a2 dir "02b-cover-late-dark" 0 0 0.8 2))
+        (let a3 (shot (with a2b .st Kami.initial) dir "03-contents" 1 -1 0.0 0))
         (let a4 (shot a3 dir "04-turn-early" 2 2 0.3 0))
         (let a5 (shot a4 dir "05-turn-late" 2 2 0.7 0))
         (let a6 (shot a5 dir "06-chapter-two" 3 -1 0.0 1))
@@ -4742,7 +4744,7 @@
               (~sep ""))))))
 
     (fn (program) kami
-      (doc "kami: `kami` or `kami apply` applies the book's saved settings once and exits; `kami status` shows what was last applied; `kami get` prints the saved settings.")
+      (doc "kami: `kami` or `kami apply` applies the book's saved settings once and exits; `kami status` shows what was last applied; `kami get` prints the saved settings; `kami sync` updates the installed app from Origami-Reshipped on GitHub (run hourly by kami-sync.timer).")
       ((args (Std.Array String)))
       (returns Std.Exit)
       (effects
@@ -4750,23 +4752,88 @@
         Std.Files.Read.Service
         Std.Files.Write.Service
         Std.Net.Unix.Service
-        Std.Console.Service)
+        Std.Console.Service
+        Std.Process.Service)
       (errors)
       (do
         (let cmd (if (> (Std.Array.len args) 0) (Std.Array.at args 0) "apply"))
         (if (== cmd "apply")
           (apply)
-          (if (== cmd "status")
-            (do (Std.Console.Service.print (status)) Std.Exit.Success)
-            (if (== cmd "get")
+          (if (== cmd "sync")
+            (sync)
+            (if (== cmd "status")
+              (do (Std.Console.Service.print (status)) Std.Exit.Success)
+              (if (== cmd "get")
+                (do
+                  (Std.Console.Service.print
+                    (Std.String.trim_end
+                      (Sys.read_text (Std.String.join [(dir) "/state.ship"] (~sep "")))))
+                  Std.Exit.Success)
+                (do
+                  (Std.Console.Service.print "usage: kami [apply|status|get|sync]")
+                  (Std.Exit.Failure 2))))))))
+
+    (let repo
+      (doc "Where kami sync takes Origami from.")
+      "https://github.com/ShaddickDev/Origami-Reshipped.git")
+
+    (fn src
+      (doc "kami sync's own clone of Origami-Reshipped, apart from any working copy.")
+      () (returns String) (effects Std.Env.Service) (errors)
+      (Std.String.join [(Sys.env "HOME" "/root") "/.local/share/origami-reshipped/src"] (~sep "")))
+
+    (fn run_in
+      (doc "Run prog with args in dir (\"\" for here), output to the journal; its exit code, or -1 when it could not start.")
+      ((dir String) (prog String) (args (Std.Array String)))
+      (returns Int) (effects Std.Process.Service) (errors)
+      (match (Std.Process.run
+          (Std.Process.Command
+            .program prog
+            .args args
+            .cwd (if (== dir "") Std.Option.None (Std.Option.Some dir))
+            .clear_env false
+            .env_set (Std.Array.empty)
+            .env_remove (Std.Array.empty)
+            .stdin Std.Process.Stdio.Null
+            .stdout Std.Process.Stdio.Inherit
+            .stderr Std.Process.Stdio.Inherit
+            .new_process_group false))
+        ((error (:io_error _m)) -1)
+        ((error (:not_found _m)) -1)
+        ((error (:permission_denied _m)) -1)
+        (st
+          (match st
+            ((Std.Process.ExitStatus.Exited c) c)
+            (_ -1)))))
+
+    (fn sync
+      (doc "Keep the installed app in step with Origami-Reshipped: clone it the first time, then fetch main; when GitHub has a newer commit, fast-forward, build and install it. A failed build leaves the installed app as it was. Run by kami-sync.timer.")
+      ()
+      (returns Std.Exit)
+      (effects Std.Env.Service Std.Files.Read.Service Std.Process.Service Std.Console.Service)
+      (errors)
+      (do
+        (let d (src))
+        (let say (fn ((s String)) (do (Std.Console.Service.print s) Std.Exit.Success)))
+        (let install
+          (fn ()
+            (if (== (run_in d "./install.sh" []) 0)
+              (say "kami: synced with Origami-Reshipped and installed it")
               (do
                 (Std.Console.Service.print
-                  (Std.String.trim_end
-                    (Sys.read_text (Std.String.join [(dir) "/state.ship"] (~sep "")))))
-                Std.Exit.Success)
-              (do
-                (Std.Console.Service.print "usage: kami [apply|status|get]")
-                (Std.Exit.Failure 2))))))))
+                  "kami: the new version did not build; the installed app is unchanged")
+                (Std.Exit.Failure 1)))))
+        (if (== (Sys.read_text (Std.String.join [d "/.git/HEAD"] (~sep ""))) "")
+          (if (== (run_in "" "git" ["clone" "--quiet" "--branch" "main" repo d]) 0)
+            (install)
+            (say "kami: could not clone Origami-Reshipped; will try again later"))
+          (if (Std.Bool.not (== (run_in d "git" ["fetch" "--quiet" "origin" "main"]) 0))
+            (say "kami: could not reach Origami-Reshipped; will try again later")
+            (if (== (run_in d "git" ["merge-base" "--is-ancestor" "origin/main" "HEAD"]) 0)
+              (say "kami: Origami is up to date")
+              (if (== (run_in d "git" ["merge" "--ff-only" "--quiet" "origin/main"]) 0)
+                (install)
+                (say "kami: the sync clone has diverged from GitHub; not updating"))))))))
 
   (module Disp
     (type Out
